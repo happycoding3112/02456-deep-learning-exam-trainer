@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02456 Exam Trainer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="course">02456</span> Deep Learning <span class="sub">exam trainer</span></div>
+  <nav role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="practice">Practice</button>
+    <button type="button" role="tab" data-tab="browse">All questions</button>
+    <button type="button" role="tab" data-tab="exam">Mock exam</button>
+    <button type="button" role="tab" data-tab="sheet">Cheat sheet</button>
+    <button type="button" role="tab" data-tab="progress">Progress</button>
+  </nav>
+</header>
+<div id="offline" class="notice" hidden>Formulas are shown as raw LaTeX because the maths renderer (KaTeX) could not be loaded. Connect to the internet and reload.</div>
+<main>
+  <section id="practice">
+    <div id="p-filters" class="filters"></div>
+    <div id="p-score" class="score" aria-live="polite"></div>
+    <div id="p-body"></div>
+  </section>
+  <section id="browse" hidden>
+    <div id="b-filters" class="filters"></div>
+    <div id="b-summary" class="bsummary" aria-live="polite"></div>
+    <div id="b-index" class="qindex" aria-label="Jump to question"></div>
+    <div id="b-body"></div>
+  </section>
+  <section id="exam" hidden><div id="x-body"></div></section>
+  <section id="sheet" hidden>
+    <div class="filters noprint">
+      <div id="c-nav" class="chips"></div>
+      <div class="frow">
+        <input id="c-search" type="search" placeholder="Search the cheat sheet (e.g. LSTM, padding, KL)" aria-label="Search the cheat sheet">
+        <button type="button" class="btn" id="c-print">Print / save as PDF</button>
+      </div>
+    </div>
+    <div id="c-body"></div>
+  </section>
+  <section id="progress" hidden><div id="g-body"></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="util.js"></script>
+<script src="generators.js"></script>
+<script src="questions.js"></script>
+<script src="cheatsheet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
