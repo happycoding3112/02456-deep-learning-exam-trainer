@@ -40,6 +40,7 @@
 <li>Weight matrix shape is always <b>(outputs × inputs)</b>: \(W^{(1)}\in\mathbb R^{\dim\mathbf h\times\dim\mathbf x}\). In PyTorch <code>nn.Linear(in, out).weight.shape == [out, in]</code>.</li>
 </ul>`
     + trick(R`From a figure: weights = number of arrows; biases = number of non-input nodes. Example \(2\to4\to3\): \(2\cdot4+4\cdot3=20\) arrows \(+\ 7\) nodes \(=27\).`)
+    + trick(R`Symbolic comparison (Mock Q1): to find when a 1-layer net (\(3N+1\)) beats an \(L\)-layer net (\(3M+1+(L-1)M(M+1)\)), cancel the \(+1\) on both sides and divide by 3: \(N > M + \frac{(L-1)M(M+1)}{3}\).`)
     + trap(R`Input nodes have <i>no</i> bias. Activation functions, dropout, pooling and flatten have <i>no</i> parameters.`));
 
   add(1, 'Linear regions', R`
@@ -63,7 +64,8 @@
 \[\text{softmax}(\mathbf z)_k=\frac{e^{z_k}}{\sum_je^{z_j}},\qquad \text{CE}=-\log\text{softmax}(\mathbf z)_{\text{true}}\]
 \[\text{BCE}=-[y\log p+(1-y)\log(1-p)]\]`
     + trick(R`If logits are written as \(\ln a_k\), the softmax is just \(a_k/\sum_ja_j\). Equal logits ⇒ uniform probabilities. Adding a constant to all logits changes nothing.`)
-    + trick(R`\(\sigma(\ln a)=\frac{a}{a+1}\) and \(\sigma(-\ln a)=\frac{1}{a+1}\); \(\sigma(0)=\frac12\).`));
+    + trick(R`\(\sigma(\ln a)=\frac{a}{a+1}\) and \(\sigma(-\ln a)=\frac{1}{a+1}\); \(\sigma(0)=\frac12\).`)
+    + trap(R`Gaussian NLL parametrisation: predicting \(\log\sigma\) gives \(\log\sigma+\frac12\big(\frac{t-\mu}{e^{\log\sigma}}\big)^2\); predicting \(\log\sigma^2\) (<code>logvar</code>) puts a <b>\(\frac12\)</b> in front of <code>logvar</code>: \(\frac12\big(\text{logvar}+\frac{(t-\mu)^2}{e^{\text{logvar}}}\big)\).`));
 
   add(2, 'PyTorch loss shapes', R`
 <table>
@@ -185,7 +187,8 @@
 <tr><td><code>nn.LSTM</code></td><td>\(4(HI+H^2+2H)\)</td><td>\(4(HI+H^2+H)\)</td></tr>
 <tr><td><code>nn.GRU</code></td><td>\(3(HI+H^2+2H)\)</td><td>\(3(HI+H^2+H)\)</td></tr>
 <tr><td><code>nn.Embedding(V, D)</code></td><td colspan="2">\(V\cdot D\) (lookup table, no bias); input <code>[B, T]</code> → output <code>[B, T, D]</code></td></tr>
-</table>`);
+</table>`
+    + trap(R`For stacked recurrent layers (<code>num_layers > 1</code>), layer 1 has input size \(I\), while layer 2 (and above) receives the previous layer's hidden state of size \(D\cdot H\) (where \(D=2\) if bidirectional, else \(1\)) — not \(I\).`));
 
   add(5, 'nn.LSTM shapes', R`
 <p><code>z, (h_n, c_n) = lstm(x)</code> with \(D=2\) if bidirectional else 1, \(L\) = <code>num_layers</code>:</p>

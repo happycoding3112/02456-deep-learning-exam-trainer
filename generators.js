@@ -132,6 +132,46 @@
     };
   });
 
+  // W1: Symbolic parameter comparison (Mock 2025 Q1 style)
+  add('w1_params_symbolic', 1, 'Parameter counting', 2, 'calc', () => {
+    const variant = pick(['scalar_L', 'multi_in_L', 'two_layer']);
+    if (variant === 'scalar_L') {
+      return {
+        q: `Recall (Prince 2023, Problem 4.10) that a fully connected network with a single scalar input, a single scalar output, and \\(K\\) hidden layers of \\(D\\) units each has \\(3D+1+(K-1)D(D+1)\\) parameters. Network 1 has 1 hidden layer with \\(N\\) units; Network 2 has \\(L\\) hidden layers with \\(M\\) units each. For which \\(N\\) does Network 1 have strictly more parameters than Network 2?`,
+        o: [
+          m(R`N > M + \frac{(L-1)M(M+1)}{3}`),
+          m(R`N > M + \frac{LM(M+1)}{3}`),
+          m(R`N > M + (L-1)M(M+1)`),
+          m(R`N > 3M + 1 + (L-1)M(M+1)`),
+        ],
+        s: `Set \\(3N+1 > 3M+1+(L-1)M(M+1)\\). Cancel the \\(+1\\) on both sides and divide by 3: \\(N > M + \\frac{(L-1)M(M+1)}{3}\\).`,
+      };
+    }
+    if (variant === 'multi_in_L') {
+      const Di = pick([2, 3, 4]), c = Di + 2;
+      return {
+        q: `A fully connected network with \\(D_i=${Di}\\) inputs, 1 scalar output, and \\(K\\) hidden layers of \\(D\\) units each has \\(${c}D+1+(K-1)D(D+1)\\) parameters. Network 1 has 1 hidden layer of \\(N\\) units, while Network 2 has \\(L\\) hidden layers of \\(M\\) units each. For which \\(N\\) does Network 1 have strictly more parameters than Network 2?`,
+        o: [
+          m(R`N > M + \frac{(L-1)M(M+1)}{${c}}`),
+          m(R`N > M + \frac{(L-1)M(M+1)}{${Di}}`),
+          m(R`N > M + \frac{LM(M+1)}{${c}}`),
+          m(R`N > M + (L-1)M(M+1)`),
+        ],
+        s: `We require \\(${c}N+1 > ${c}M+1+(L-1)M(M+1)\\). Cancelling \\(+1\\) and dividing by \\(${c}\\) (which is \\(D_i+2\\), counting \\(D_i\\) input weights, 1 hidden bias, and 1 output weight per hidden unit) gives \\(N > M + \\frac{(L-1)M(M+1)}{${c}}\\).`,
+      };
+    }
+    return {
+      q: `Recall that a scalar-input, scalar-output fully connected network with \\(K\\) hidden layers of \\(D\\) units each has \\(3D+1+(K-1)D(D+1)\\) parameters. Network 1 has 1 hidden layer of \\(N\\) units and Network 2 has <b>2</b> hidden layers of \\(M\\) units each. For which \\(N\\) does Network 1 have at least as many parameters as Network 2?`,
+      o: [
+        m(R`N \ge \frac{M^2+4M}{3}`),
+        m(R`N \ge \frac{M^2+3M}{3}`),
+        m(R`N \ge M^2+4M`),
+        m(R`N \ge \frac{M^2+4M+1}{3}`),
+      ],
+      s: `Network 1 has \\(3N+1\\) parameters; Network 2 (\\(K=2\\)) has \\(3M+1+M(M+1)=M^2+4M+1\\) parameters. Setting \\(3N+1\\ge M^2+4M+1\\), cancelling \\(+1\\), and dividing by 3 yields \\(N\\ge\\frac{M^2+4M}{3}\\).`,
+    };
+  });
+
   // =====================================================================
   // WEEK 2 — losses, backprop, initialisation, optimisation
   // =====================================================================
@@ -167,6 +207,38 @@
       q: `Consider the network ${dm(R`h_1=\mathrm{ReLU}(w_1x+b_1),\qquad h_2=\mathrm{ReLU}(w_2h_1),\qquad y=vh_2,\qquad L=\tfrac12(y-t)^2 .`)} Assume \\(x=${x}\\), \\(t=${t}\\), \\(w_1=${w1}\\), \\(b_1=${b1}\\), \\(w_2=${w2}\\) and \\(v=${v}\\). What is \\(\\frac{\\partial L}{\\partial ${ask}}\\)?`,
       o: opts(g[ask], [d * v * w2 * x, d * v * w2, d * v * h1, d * v, d, 0, -g[ask], d * v * w2 * h1, d * h2, d * x]),
       s: `Forward: \\(z_1=${z1},\\ h_1=${h1},\\ z_2=${z2},\\ h_2=${h2},\\ y=${y}\\), so \\(\\delta_y=y-t=${d}\\). Backward: \\(\\frac{\\partial L}{\\partial h_2}=\\delta_y v=${d * v}\\); through ReLU (\\(z_2${z2 > 0 ? '>' : '<'}0\\)) \\(\\frac{\\partial L}{\\partial z_2}=${d * v * a2}\\); so \\(\\frac{\\partial L}{\\partial w_2}=${d * v * a2}\\cdot h_1=${g.w_2}\\) and \\(\\frac{\\partial L}{\\partial h_1}=${d * v * a2}\\cdot w_2=${dh1}\\); through ReLU (\\(z_1${z1 > 0 ? '>' : '<'}0\\)) \\(\\frac{\\partial L}{\\partial z_1}=${dh1 * a1}=\\frac{\\partial L}{\\partial b_1}\\), and \\(\\frac{\\partial L}{\\partial w_1}=${dh1 * a1}\\cdot x=${g.w_1}\\). Answer: \\(${g[ask]}\\).`,
+    };
+  });
+
+  // W2: Scalar backprop with sigmoid, tanh, or logistic BCE
+  add('w2_backprop_act', 2, 'Backpropagation', 1, 'calc', () => {
+    const mode = pick(['sigmoid', 'tanh', 'bce']);
+    if (mode === 'sigmoid') {
+      const x = pick([-2, -1, 1, 2]), w = pick([-2, -1, 1, 2]), b = -w * x;
+      const v = pick([-4, -2, 2, 4]), y = v / 2, d = pick([-4, -2, 2, 4]), t = y - d;
+      const ans = (d * v * x) / 4;
+      return {
+        q: `Consider the network ${dm(R`h=\sigma(wx+b),\qquad y=vh,\qquad L=\tfrac12(y-t)^2,`)} where \\(\\sigma(z)=1/(1+e^{-z})\\). Assume \\(x=${x}\\), \\(w=${w}\\), \\(b=${b}\\), \\(v=${v}\\) and \\(t=${t}\\). What is \\(\\frac{\\partial L}{\\partial w}\\)?`,
+        o: opts(fmt(ans), [d * v * x, (d * v * x) / 2, (d * x) / 4, (d * v) / 4, -ans, 0].map(fmt)),
+        s: `Pre-activation \\(z=wx+b=${w}\\cdot${par(x)}+${par(b)}=0\\), so \\(h=\\sigma(0)=\\tfrac12\\) and \\(\\sigma'(0)=\\tfrac12(1-\\tfrac12)=\\tfrac14\\). Thus \\(y=vh=${y}\\), \\(y-t=${d}\\), and \\(\\frac{\\partial L}{\\partial w}=(y-t)\\cdot v\\cdot\\sigma'(0)\\cdot x=${par(d)}\\cdot${par(v)}\\cdot\\tfrac14\\cdot${par(x)}=${fmt(ans)}\\).`,
+      };
+    }
+    if (mode === 'tanh') {
+      const x = pick([-2, -1, 1, 2]), w = pick([-2, -1, 1, 2]), b = -w * x;
+      const v = pick([-3, -2, -1, 1, 2, 3]), c = pick([-2, -1, 0, 1, 2]), d = pick([-3, -2, -1, 1, 2, 3]), t = c - d;
+      const ans = d * v * x;
+      return {
+        q: `Consider the network ${dm(R`h=\tanh(wx+b),\qquad y=vh+c,\qquad L=\tfrac12(y-t)^2 .`)} Assume \\(x=${x}\\), \\(w=${w}\\), \\(b=${b}\\), \\(v=${v}\\), \\(c=${c}\\) and \\(t=${t}\\). What is \\(\\frac{\\partial L}{\\partial w}\\)?`,
+        o: opts(fmt(ans), [0, d * v, d * x, -ans, 2 * ans, ans / 2].map(fmt)),
+        s: `Pre-activation \\(z=wx+b=0\\), so \\(h=\\tanh(0)=0\\) and \\(\\tanh'(0)=1-\\tanh^2(0)=1\\). Output \\(y=v\\cdot 0+c=${c}\\), so \\(y-t=${d}\\). By the chain rule, \\(\\frac{\\partial L}{\\partial w}=(y-t)\\cdot v\\cdot\\tanh'(0)\\cdot x=${par(d)}\\cdot${par(v)}\\cdot 1\\cdot${par(x)}=${fmt(ans)}\\).`,
+      };
+    }
+    const [bStr, p] = pick([['0', 0.5], ['\\ln 3', 0.75], ['-\\ln 3', 0.25]]);
+    const x = pick([-4, -2, 2, 4]), y = pick([0, 1]), ans = (p - y) * x;
+    return {
+      q: `A single-neuron binary classifier computes \\(p=\\sigma(wx+b)\\) with binary cross-entropy loss ${dm(R`L=-[y\ln p+(1-y)\ln(1-p)] .`)} Assume \\(x=${x}\\), \\(y=${y}\\), \\(w=0\\) and \\(b=${bStr}\\). What is \\(\\frac{\\partial L}{\\partial w}\\)?`,
+      o: opts(fmt(ans), [(y - p) * x, p - y, (p - y) * p * (1 - p) * x, p * x, 0, -2 * ans].map(fmt)),
+      s: `At \\(w=0\\), \\(z=wx+b=${bStr}\\), so \\(p=\\sigma(${bStr})=${fmt(p)}\\). For sigmoid + BCE the derivative simplifies cleanly to \\(\\frac{\\partial L}{\\partial z}=p-y=${fmt(p - y)}\\). Multiplying by \\(\\frac{\\partial z}{\\partial w}=x=${x}\\) gives \\(\\frac{\\partial L}{\\partial w}=${fmt(p - y)}\\cdot${par(x)}=${fmt(ans)}\\).`,
     };
   });
 
@@ -563,7 +635,7 @@
     };
   });
 
-  add('w5_lstm_cell', 5, 'LSTM cell', 2, 'calc', () => {
+  add('w5_lstm_cell', 5, 'LSTM cell', 1, 'calc', () => {
     let f, i, gg, c, ans;
     do { f = pick([0, 0.5, 1]); i = pick([0, 0.5, 1]); gg = pick([-1, -0.5, 0.5, 1]); c = pick([-2, 2, 4, 3, -1]); ans = f * c + i * gg; } while (f === i);
     return {
@@ -1159,6 +1231,206 @@
         `<code>z: [${L}], x_hat: [${D}]</code>`,
       ]),
       s: `<code>encoder(x)</code> has shape <code>[${B}, ${2 * L}]</code>, which <code>chunk(2, dim=-1)</code> splits into <code>mu</code> and <code>logvar</code> of shape <code>[${B}, ${L}]</code>. Thus <code>z</code> is <code>[${B}, ${L}]</code> and <code>decoder(z)</code> reconstructs shape <code>[${B}, ${D}]</code>.`,
+    };
+  });
+
+  // W2: Parametric Gaussian NLL in PyTorch (2025 Exam Q9 pattern)
+  add('w2_gauss_nll_code', 2, 'Loss functions', 1, 'code', () => {
+    const Din = pick([3, 4, 5, 6, 8, 10]), H = pick([8, 16, 32, 64]);
+    const useSoftplus = Math.random() < 0.45;
+    if (!useSoftplus) {
+      const ok = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2))\ndef loss(y, target):\n    return (y[:, 1] + 0.5 * ((target - y[:, 0]) / torch.exp(y[:, 1]))**2).mean()`);
+      const d1 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2), nn.Softplus())\ndef loss(y, target):\n    return (torch.log(y[:, 1]) + 0.5 * ((target - y[:, 0]) / y[:, 1])**2).mean()`);
+      const d2 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2))\ndef loss(y, target):\n    return (torch.log(y[:, 1]) + 0.5 * ((target - y[:, 0]) / y[:, 1])**2).mean()`);
+      const d3 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 1))\ndef loss(y, target):\n    return ((y - target)**2).mean()`);
+      return {
+        q: `A network with one hidden layer of size ${H} takes inputs of shape <code>[B, ${Din}]</code> and predicts the mean \\(\\mu\\) and standard deviation \\(\\sigma>0\\) of a Gaussian over scalar targets <code>target</code> of shape <code>[B]</code>. Recall \\(-\\log p(t\\mid\\mu,\\sigma)=\\log\\sigma+\\frac12\\big(\\frac{t-\\mu}{\\sigma}\\big)^2+\\text{const}\\). Which snippet implements this correctly?`,
+        o: [ok, d1, d2, d3],
+        s: `Interpreting <code>y[:, 0]</code> as \\(\\mu\\) and <code>y[:, 1]</code> as \\(\\log\\sigma\\) leaves \\(\\mu\\) unconstrained while guaranteeing \\(\\sigma=\\exp(y_{:,1})>0\\), so \\(\\log\\sigma\\) is simply <code>y[:, 1]</code>. Putting <code>nn.Softplus()</code> on the whole output layer wrongly forces \\(\\mu>0\\); raw <code>y[:, 1]</code> can be non-positive (<code>log</code> → NaN); a 1-output MSE ignores uncertainty.`,
+      };
+    }
+    const ok = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2))\ndef loss(y, target):\n    mu, sigma = y[:, 0], F.softplus(y[:, 1])\n    return (torch.log(sigma) + 0.5 * ((target - mu) / sigma)**2).mean()`);
+    const d1 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2), nn.Softplus())\ndef loss(y, target):\n    mu, sigma = y[:, 0], y[:, 1]\n    return (torch.log(sigma) + 0.5 * ((target - mu) / sigma)**2).mean()`);
+    const d2 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2))\ndef loss(y, target):\n    mu, sigma = y[:, 0], y[:, 1]\n    return (torch.log(sigma) + 0.5 * ((target - mu) / sigma)**2).mean()`);
+    const d3 = code(`model = nn.Sequential(nn.Linear(${Din}, ${H}), nn.ReLU(), nn.Linear(${H}, 2))\ndef loss(y, target):\n    mu, sigma = y[:, 0], F.softplus(y[:, 1])\n    return (sigma + 0.5 * ((target - mu) / sigma)**2).mean()`);
+    return {
+      q: `A network with one hidden layer of size ${H} takes inputs of shape <code>[B, ${Din}]</code> and predicts the mean \\(\\mu\\) and standard deviation \\(\\sigma>0\\) of a Gaussian over scalar targets <code>target</code> of shape <code>[B]</code>. Recall \\(-\\log p(t\\mid\\mu,\\sigma)=\\log\\sigma+\\frac12\\big(\\frac{t-\\mu}{\\sigma}\\big)^2+\\text{const}\\), and assume <code>F</code> is <code>torch.nn.functional</code>. Which snippet implements this correctly?`,
+      o: [ok, d1, d2, d3],
+      s: `Applying <code>F.softplus</code> only to <code>y[:, 1]</code> ensures \\(\\sigma>0\\) while leaving \\(\\mu=\\)<code>y[:, 0]</code> unconstrained, and the first term is <code>torch.log(sigma)</code>. Putting <code>nn.Softplus()</code> on the whole layer constrains \\(\\mu>0\\); raw <code>y[:, 1]</code> can be negative; dropping <code>torch.log</code> replaces \\(\\log\\sigma\\) with \\(\\sigma\\).`,
+    };
+  });
+
+  // W3: Residual block parameter count & scalar residual backprop
+  add('w3_res_params_grad', 3, 'Residual networks', 1, 'calc', () => {
+    if (Math.random() < 0.5) {
+      const proj = Math.random() < 0.5;
+      if (!proj) {
+        const D = pick([8, 16, 32, 64]), H = pick([16, 32, 64]);
+        const ans = (D * H + H) + (H * D + D);
+        return {
+          q: `A residual block computes \\(\\mathbf h'=\\mathbf x+f(\\mathbf x)\\) for \\(\\mathbf x\\in\\mathbb R^{${D}}\\), where \\(f\\) is a two-layer MLP \\(${D}\\to${H}\\to${D}\\) with ReLU and biases on every linear layer. How many learnable parameters does this residual block have?`,
+          o: opts(ans, [ans + D * D + D, 2 * D * H, D * H + H, ans + D * D, 2 * D * H + D, ans - H]),
+          s: `The identity skip connection \\(+\\mathbf x\\) has <b>zero</b> parameters. Layer 1 (\\(${D}\\to${H}\\)): \\(${D}\\cdot${H}+${H}=${D * H + H}\\). Layer 2 (\\(${H}\\to${D}\\)): \\(${H}\\cdot${D}+${D}=${H * D + D}\\). Total: \\(${ans}\\).`,
+        };
+      }
+      const Di = pick([8, 16, 32]), Do = Di * 2;
+      const main = Di * Do + Do, ans = 2 * main;
+      return {
+        q: `A residual block maps \\(\\mathbf x\\in\\mathbb R^{${Di}}\\) to \\(\\mathbb R^{${Do}}\\) via \\(\\mathbf h'=W_s\\mathbf x+\\mathbf b_s+\\mathrm{ReLU}(W_1\\mathbf x+\\mathbf b_1)\\), using a linear projection on the skip connection to match dimensions. Every linear map has weights and biases. How many learnable parameters does the block have in total?`,
+        o: opts(ans, [main, 2 * Di * Do, 2 * Di * Do + Do, main + Do * Do, main + Di * Di + Di, ans + Di]),
+        s: `Main branch (\\(${Di}\\to${Do}\\)): \\(${Di}\\cdot${Do}+${Do}=${main}\\). Skip projection (\\(${Di}\\to${Do}\\)): another \\(${main}\\). Total: \\(2\\times${main}=${ans}\\).`,
+      };
+    }
+    let x, w, v;
+    do {
+      x = pick([-2, -1, 1, 2]); w = pick([-3, -2, -1, 1, 2, 3]); v = pick([-3, -2, -1, 1, 2, 3]);
+    } while ((w * x < 0 && Math.random() < 0.5) || v * w === 0);
+    const active = w * x > 0 ? 1 : 0, ans = 1 + active * v * w;
+    return {
+      q: `Consider the scalar residual layer ${dm(R`h = x + v\,\mathrm{ReLU}(wx) .`)} Assume \\(x=${x}\\), \\(w=${w}\\) and \\(v=${v}\\). What is the derivative \\(\\frac{\\partial h}{\\partial x}\\)?`,
+      o: opts(ans, [active * v * w, 1 + v * w, 0, v * w, 1 + v * x, 1 - v * w, active ? 1 : -1]),
+      s: `By the sum and chain rules, \\(\\frac{\\partial h}{\\partial x}=1+v\\,w\\,\\mathbb I[wx>0]\\). Here \\(wx=${w * x}${active ? '>0' : '<0'}\\), so \\(\\mathbb I[wx>0]=${active}\\) and \\(\\frac{\\partial h}{\\partial x}=1+${par(active * v * w)}=${ans}\\).${active ? '' : ' Even when the ReLU branch is inactive, the skip connection preserves a gradient of 1!'}`,
+    };
+  });
+
+  // W4: 2-input-channel 2D convolution + bias by hand (extends 2025 Exam Q5)
+  add('w4_conv_multichannel', 4, 'Convolution by hand', 2, 'calc', () => {
+    let X1, X2, K1, K2, b, O1, O2, O;
+    do {
+      X1 = randMat(3, 3, () => ri(0, 2));
+      X2 = randMat(3, 3, () => ri(0, 2));
+      K1 = randMat(2, 2, () => pick([-1, 0, 1]));
+      K2 = randMat(2, 2, () => pick([-1, 0, 1]));
+      b = pick([-2, -1, 1, 2]);
+      O1 = conv2d(X1, K1, 1, 0);
+      O2 = conv2d(X2, K2, 1, 0);
+      O = O1.map((r, i) => r.map((v, j) => v + O2[i][j] + b));
+    } while (K1.flat().every((v) => v === 0) || K2.flat().every((v) => v === 0));
+    const addM = (A, B, c = 0) => A.map((r, i) => r.map((v, j) => v + B[i][j] + c));
+    const subM = (A, B, c = 0) => A.map((r, i) => r.map((v, j) => v - B[i][j] + c));
+    const O_nb = addM(O1, O2, 0);
+    const O_c1 = O1.map((r) => r.map((v) => v + b));
+    const O_fl = addM(conv2d(X1, flip(K1), 1, 0), conv2d(X2, flip(K2), 1, 0), b);
+    const O_sub = subM(O1, O2, b);
+    return {
+      q: `A 2D convolutional layer has 2 input channels, 1 output channel, stride 1, padding 0, and scalar bias \\(b=${b}\\). Compute the \\(2\\times 2\\) output for input channels ${dm(R`X^{(1)}=${mat(X1)},\qquad X^{(2)}=${mat(X2)}`)} and corresponding \\(2\\times 2\\) kernels ${dm(R`K^{(1)}=${mat(K1)},\qquad K^{(2)}=${mat(K2)}.`)}`,
+      o: mo(opts(mat(O), [O_nb, O_c1, O_fl, O_sub].map(mat), perturb(O))),
+      s: `Convolve each channel separately (cross-correlation, no kernel flip): \\(X^{(1)}*K^{(1)}=${mat(O1)}\\) and \\(X^{(2)}*K^{(2)}=${mat(O2)}\\). Sum across channels and add the bias \\(b=${b}\\) to every entry: \\(${mat(O)}\\).`,
+    };
+  });
+
+  // W5: Multi-layer LSTM/GRU/RNN parameter count & output tensor element count
+  add('w5_rnn_steps', 5, 'RNN parameters', 1, 'calc', () => {
+    if (Math.random() < 0.55) {
+      const [name, gn] = pick([['LSTM', 4], ['GRU', 3], ['RNN', 1]]);
+      let I, H;
+      do { I = pick([4, 8, 10, 16, 20]); H = pick([4, 8, 10, 16, 20]); } while (I === H);
+      const l1 = gn * (H * I + H * H + 2 * H);
+      const l2 = gn * (H * H + H * H + 2 * H);
+      const ans = l1 + l2;
+      const cands = [2 * l1, l1, ans - 2 * gn * H, gn * (H * I + 2 * H * H + 2 * H), 2 * l2, ans + gn * H * I];
+      return {
+        q: `How many learnable parameters does the <b>2-layer</b> unidirectional layer ${ic(`nn.${name}(input_size=${I}, hidden_size=${H}, num_layers=2)`)} have? Recall that PyTorch keeps two bias vectors per gate/transformation.`,
+        o: opts(ans, cands),
+        s: `Layer 1 takes input size \\(I=${I}\\): \\(${gn}(${H}\\cdot${I}+${H}^2+2\\cdot${H})=${l1}\\). Layer 2 takes layer 1's hidden state of size \\(H=${H}\\) (not \\(I\\)!): \\(${gn}(${H}^2+${H}^2+2\\cdot${H})=${l2}\\). Total: \\(${l1}+${l2}=${ans}\\).`,
+      };
+    }
+    const B = pick([2, 4, 8]), T = pick([5, 10, 12]), I = pick([8, 16]), H = pick([16, 32]), L = pick([2, 3]);
+    const bi = Math.random() < 0.5, D = bi ? 2 : 1;
+    const askZ = Math.random() < 0.5;
+    const ans = askZ ? B * T * D * H : L * D * B * H;
+    const cands = askZ
+      ? [B * T * H, L * B * T * D * H, B * T * I, L * D * B * H, B * D * H, T * D * H]
+      : [B * H, L * B * H, B * T * D * H, D * B * H, L * D * H, L * B * I];
+    return {
+      q: `Consider ${ic(`nn.LSTM(input_size=${I}, hidden_size=${H}, num_layers=${L}, bidirectional=${bi ? 'True' : 'False'}, batch_first=True)`)} applied to an input tensor of shape <code>[${B}, ${T}, ${I}]</code>, returning <code>z, (h_n, c_n)</code>. How many scalar numbers (elements) are in <code>${askZ ? 'z' : 'h_n'}</code>?`,
+      o: opts(ans, cands),
+      s: askZ
+        ? `<code>z</code> has shape <code>[B, T, D·H] = [${B}, ${T}, ${D * H}]</code> (with \\(D=${D}\\)), so it contains \\(${B}\\cdot${T}\\cdot${D * H}=${ans}\\) elements (only the top layer's outputs are in <code>z</code>).`
+        : `<code>h_n</code> always has shape <code>[L·D, B, H] = [${L * D}, ${B}, ${H}]</code> (independent of <code>T</code> and <code>batch_first</code>), so it contains \\(${L * D}\\cdot${B}\\cdot${H}=${ans}\\) elements.`,
+    };
+  });
+
+  // W6: Scaled (sqrt(d_k)=2) and/or causal-masked dot-product attention by hand
+  add('w6_attn_masked_compute', 6, 'Attention by hand', 2, 'calc', () => {
+    if (Math.random() < 0.5) {
+      // Causal-masked scaled dot-product attention (d_k = 4 => sqrt(d_k) = 2)
+      let v1, v2;
+      do {
+        v1 = [pick([-4, -2, 0, 2, 4, 6]), pick([-4, -2, 0, 2, 4, 6])];
+        v2 = [pick([-4, -2, 0, 2, 4, 6]), pick([-4, -2, 0, 2, 4, 6])];
+      } while (v1[0] === v2[0] && v1[1] === v2[1]);
+      const avg = [(v1[0] + v2[0]) / 2, (v1[1] + v2[1]) / 2];
+      const Q = [[0, 0, 1, 0], [1, 1, 0, 0]];
+      const K = [[1, 1, 0, 0], [1, 1, 2, 0]];
+      const V = [v1, v2];
+      const ans = [v1, avg];
+      const dUnmasked = [avg, avg];
+      const dTriu = [avg, v2];
+      const dId = [v1, v2];
+      const dSwap = [v2, avg];
+      return {
+        q: `Compute the <b>causally masked</b> scaled dot-product attention output ${dm(R`A=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}+M\right)V,\qquad M=\begin{bmatrix}0&-\infty\\0&0\end{bmatrix},`)} with \\(d_k=4\\) for ${dm(R`Q=${mat(Q)},\quad K=${mat(K)},\quad V=${mat(V)}.`)}`,
+        o: mo(opts(mat(ans), [dUnmasked, dTriu, dId, dSwap].map(mat), perturb(ans))),
+        s: `Compute \\(QK^\\top/\\sqrt{4}=\\frac12\\begin{bmatrix}0&2\\\\2&2\\end{bmatrix}=\\begin{bmatrix}0&1\\\\1&1\\end{bmatrix}\\). Adding the causal mask \\(M\\) sets entry \\((1,2)\\) to \\(-\\infty\\). Row-wise softmax gives \\(W=\\begin{bmatrix}1&0\\\\1/2&1/2\\end{bmatrix}\\): row 1 can only attend to \\(\\mathbf v_1\\), and row 2 averages \\(\\mathbf v_1,\\mathbf v_2\\), yielding \\(${mat(ans)}\\).`,
+      };
+    }
+    // Scaled dot-product attention (d_k = 4 => sqrt(d_k) = 2) with 2*ln(3)
+    let v1, v2;
+    do {
+      v1 = [pick([-4, 0, 4, 8]), pick([-4, 0, 4, 8])];
+      v2 = [pick([-4, 0, 4, 8]), pick([-4, 0, 4, 8])];
+    } while (v1[0] === v2[0] && v1[1] === v2[1]);
+    const w31 = [0.75 * v1[0] + 0.25 * v2[0], 0.75 * v1[1] + 0.25 * v2[1]];
+    const w13 = [0.25 * v1[0] + 0.75 * v2[0], 0.25 * v1[1] + 0.75 * v2[1]];
+    const avg = [0.5 * (v1[0] + v2[0]), 0.5 * (v1[1] + v2[1])];
+    const unscaled = [0.9 * v1[0] + 0.1 * v2[0], 0.9 * v1[1] + 0.1 * v2[1]];
+    const flipRows = Math.random() < 0.5;
+    const Qm = flipRows
+      ? [['0', '0', '0', '0'], ['2\\ln 3', '0', '0', '0']]
+      : [['2\\ln 3', '0', '0', '0'], ['0', '0', '0', '0']];
+    const K = [[1, 0, 0, 0], [0, 1, 0, 0]];
+    const V = [v1, v2];
+    const ans = flipRows ? [avg, w31] : [w31, avg];
+    const dUnsc = flipRows ? [avg, unscaled] : [unscaled, avg];
+    const dSwapW = flipRows ? [avg, w13] : [w13, avg];
+    const dUnif = [avg, avg];
+    const dFlip = flipRows ? [w31, avg] : [avg, w31];
+    return {
+      q: `Compute the <b>scaled</b> dot-product attention output ${dm(R`A=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V`)} with \\(d_k=4\\) for ${dm(R`Q=${mat(Qm)},\quad K=${mat(K)},\quad V=${mat(V)}.`)}`,
+      o: mo(opts(mat(ans), [dUnsc, dSwapW, dUnif, dFlip].map(mat), perturb(ans))),
+      s: `Divide \\(QK^\\top\\) by \\(\\sqrt{d_k}=\\sqrt{4}=2\\): the \\(2\\ln 3\\) entry becomes \\(\\ln 3\\), so its row has logits \\([\\ln 3, 0]\\) and softmax weights \\([\\frac{3}{3+1},\\frac{1}{3+1}]=[\\frac34,\\frac14]\\). The zero row has uniform weights \\([\\frac12,\\frac12]\\). Multiplying by \\(V\\) gives \\(${mat(ans)}\\). (Forgetting \\(\\sqrt{4}=2\\) would give weights \\([\\frac{9}{10},\\frac{1}{10}]\\).)`,
+    };
+  });
+
+  // W8: PyTorch GCN forward & readout code / shape tracer
+  add('w8_gcn_code', 8, 'GNN theory', 1, 'code', () => {
+    const N = pick([12, 20, 30, 50]);
+    const [D, H, C] = shuffle([4, 8, 16, 32, 64]).slice(0, 3);
+    if (Math.random() < 0.55) {
+      const readout = Math.random() < 0.5;
+      const op = pick(['mean', 'sum']);
+      const body = readout
+        ? `A = torch.randint(0, 2, (${N}, ${N})).float()\nH0 = torch.randn(${N}, ${D})\nW1 = torch.randn(${D}, ${H})\nW2 = torch.randn(${H}, ${C})\nA_hat = A + torch.eye(${N})\nH1 = F.relu(A_hat @ H0 @ W1)\nout = A_hat @ H1 @ W2\ng = out.${op}(dim=0)`
+        : `A = torch.randint(0, 2, (${N}, ${N})).float()\nH0 = torch.randn(${N}, ${D})\nW1 = torch.randn(${D}, ${H})\nW2 = torch.randn(${H}, ${C})\nA_hat = A + torch.eye(${N})\nH1 = F.relu(A_hat @ H0 @ W1)\nout = A_hat @ H1 @ W2`;
+      const ans = readout ? sh(C) : sh(N, C);
+      const cands = readout
+        ? [sh(N), sh(N, C), sh(H), sh(D), sh(C, N)]
+        : [sh(N, H), sh(N, D), sh(C, N), sh(D, C), sh(N, N)];
+      return {
+        q: `Consider this 2-layer PyTorch GCN snippet on a graph with ${N} nodes:${code(body)}What is the shape of <code>${readout ? 'g' : 'out'}</code>?`,
+        o: opts(ans, cands),
+        s: `<code>A_hat</code> is <code>[${N}, ${N}]</code>, so <code>A_hat @ H0 @ W1</code> maps <code>[${N}, ${D}] @ [${D}, ${H}]</code> → <code>[${N}, ${H}]</code>, and <code>out = A_hat @ H1 @ W2</code> has shape <code>[${N}, ${C}]</code>.${readout ? ` Taking <code>.${op}(dim=0)</code> pools across the ${N} nodes, producing a single graph-level vector of shape <code>[${C}]</code>.` : ''}`,
+      };
+    }
+    const ok = code(`A_hat = A + torch.eye(${N})\nH_next = F.relu(A_hat @ H @ W)\ng = H_next.mean(dim=0)`);
+    const d1 = code(`A_hat = A + torch.eye(${N})\nH_next = F.relu(A_hat @ H @ W)\ng = H_next.mean(dim=1)`);
+    const d2 = code(`A_hat = A + torch.eye(${D})\nH_next = F.relu(A_hat @ H @ W)\ng = H_next.mean(dim=0)`);
+    const d3 = code(`A_hat = A + torch.eye(${N})\nH_next = F.relu(A_hat @ W @ H)\ng = H_next.mean(dim=0)`);
+    return {
+      q: `A graph has <code>N=${N}</code> nodes with adjacency matrix <code>A</code> (<code>[${N}, ${N}]</code>), node features <code>H</code> (<code>[${N}, ${D}]</code>), and layer weight <code>W</code> (<code>[${D}, ${H}]</code>). Which PyTorch snippet computes one GCN layer with self-loops and ReLU, followed by a permutation-invariant graph-level mean readout of shape <code>[${H}]</code>?`,
+      o: [ok, d1, d2, d3],
+      s: `Self-loops require <code>torch.eye(${N})</code> (matching <code>A</code>'s <code>[${N}, ${N}]</code> shape, not <code>${D}</code>). The matrix product <code>A_hat @ H @ W</code> has shape <code>[${N}, ${H}]</code> (multiplying <code>W @ H</code> fails dimensionally), and <code>.mean(dim=0)</code> averages across nodes to yield <code>[${H}]</code> (<code>dim=1</code> would average across features, giving <code>[${N}]</code>).`,
     };
   });
 

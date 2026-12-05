@@ -7,12 +7,12 @@
 
   // =========================== WEEK 1 ===========================
   add(1, 'PyTorch networks', 1, 'code',
-    `Consider a fully connected network that maps \\(\\mathbf x\\in\\mathbb R^3\\) to a scalar output through <b>two</b> hidden layers with 5 units each. All hidden units use the tanh activation function and there is no activation on the output. Assuming <code>nn</code> has been imported from <code>torch</code>, which snippet implements this network correctly?`,
-    [code(`nn.Sequential(\n    nn.Linear(3, 5),\n    nn.Tanh(),\n    nn.Linear(5, 5),\n    nn.Tanh(),\n    nn.Linear(5, 1),\n)`),
-     code(`nn.Sequential(\n    nn.Linear(3, 5),\n    nn.Tanh(),\n    nn.Linear(5, 1),\n)`),
-     code(`nn.Sequential(\n    nn.Linear(5, 3),\n    nn.Tanh(),\n    nn.Linear(5, 5),\n    nn.Tanh(),\n    nn.Linear(1, 5),\n)`),
-     code(`nn.Sequential(\n    nn.Linear(3, 5),\n    nn.Linear(5, 5),\n    nn.Tanh(),\n    nn.Linear(5, 1),\n    nn.Tanh(),\n)`)],
-    `Two hidden layers need three linear maps: 3→5, 5→5, 5→1, with a tanh after each of the first two and nothing after the last. <code>nn.Linear(in_features, out_features)</code> takes the input size first.`);
+    `You want to implement a custom <code>nn.Module</code> MLP that maps <code>[B, 10]</code> through <b>two</b> hidden layers of sizes 32 and 16 (with ReLU activations) to 4 output logits (no activation on the output). Which class definition is correct?`,
+    [code(`class MLP(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.fc1 = nn.Linear(10, 32)\n        self.fc2 = nn.Linear(32, 16)\n        self.fc3 = nn.Linear(16, 4)\n    def forward(self, x):\n        x = F.relu(self.fc1(x))\n        x = F.relu(self.fc2(x))\n        return self.fc3(x)`),
+     code(`class MLP(nn.Module):\n    def __init__(self):\n        self.fc1 = nn.Linear(10, 32)\n        self.fc2 = nn.Linear(32, 16)\n        self.fc3 = nn.Linear(16, 4)\n    def forward(self, x):\n        x = F.relu(self.fc1(x))\n        x = F.relu(self.fc2(x))\n        return self.fc3(x)`),
+     code(`class MLP(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.fc1 = nn.Linear(32, 10)\n        self.fc2 = nn.Linear(16, 32)\n        self.fc3 = nn.Linear(4, 16)\n    def forward(self, x):\n        x = F.relu(self.fc1(x))\n        x = F.relu(self.fc2(x))\n        return self.fc3(x)`),
+     code(`class MLP(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.fc1 = nn.Linear(10, 32)\n        self.fc2 = nn.Linear(32, 16)\n        self.fc3 = nn.Linear(16, 4)\n    def forward(self, x):\n        x = F.relu(self.fc1(x))\n        x = F.relu(self.fc2(x))\n        return F.relu(self.fc3(x))`)],
+    `A custom <code>nn.Module</code> must call <code>super().__init__()</code> before registering submodules, pass <code>(in_features, out_features)</code> to <code>nn.Linear</code> (10→32→16→4), and omit <code>F.relu</code> on the output logits (applying ReLU would clamp negative logits to 0).`);
 
   add(1, 'Network theory', 1, 'concept',
     `A network consists of three fully connected layers but <b>no</b> activation functions: \\(f(\\mathbf x)=W_3(W_2(W_1\\mathbf x+\\mathbf b_1)+\\mathbf b_2)+\\mathbf b_3\\). Which statement is correct?`,
@@ -86,12 +86,12 @@
     `Recipe: choose a distribution defined over the domain of \\(y\\) (counts → Poisson), then make the network predict its parameters, mapping outputs to the valid range (rate \\(\\lambda>0\\) → exp), and minimise the negative log-likelihood.`);
 
   add(2, 'PyTorch losses', 1, 'code',
-    `Consider a fully connected network with one hidden layer of size 64 that maps an <code>input</code> tensor of size <code>[B, 20]</code> to 4 classes. The loss is computed as <code>loss(model(input), target)</code>, where <code>target</code> is a tensor of class indices of size <code>[B]</code>. Which snippet defines the network and loss correctly?`,
-    [code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 4)\n)\nloss = nn.CrossEntropyLoss()`),
-     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 4),\n    nn.Softmax(dim=1)\n)\nloss = nn.CrossEntropyLoss()`),
-     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 1)\n)\nloss = nn.CrossEntropyLoss()`),
-     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 4)\n)\nloss = nn.MSELoss()`)],
-    `<code>nn.CrossEntropyLoss</code> expects raw logits of shape <code>[B, C]</code> and class indices of shape <code>[B]</code>; it applies <code>log_softmax</code> internally, so the model must not end in a softmax. <code>MSELoss</code> would need a target with the same shape as the output.`);
+    `A network predicts 5 <b>independent</b> binary attributes (multi-label classification) from an input of shape <code>[B, 20]</code>. The ground truth <code>target</code> is a float tensor of 0s and 1s with shape <code>[B, 5]</code>. Which snippet defines the network and loss correctly?`,
+    [code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 5)\n)\nloss = nn.BCEWithLogitsLoss()`),
+     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 5),\n    nn.Sigmoid()\n)\nloss = nn.BCEWithLogitsLoss()`),
+     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 5)\n)\nloss = nn.BCELoss()`),
+     code(`model = nn.Sequential(\n    nn.Linear(20, 64),\n    nn.ReLU(),\n    nn.Linear(64, 5)\n)\nloss = nn.CrossEntropyLoss()`)],
+    `<code>nn.BCEWithLogitsLoss</code> applies sigmoid + binary cross-entropy independently to each of the 5 raw logits. Adding <code>nn.Sigmoid()</code> before it applies sigmoid twice; <code>nn.BCELoss</code> expects probabilities in [0, 1] rather than raw logits; <code>nn.CrossEntropyLoss</code> assumes 5 mutually exclusive classes (softmax) and integer targets of shape <code>[B]</code>.`);
 
   add(2, 'PyTorch losses', 2, 'code',
     `A network for <b>binary</b> classification maps an input of shape <code>[B, 12]</code> to one output per example. <code>target</code> is a float tensor of zeros and ones. Which snippet is correct?`,
@@ -102,9 +102,12 @@
     `<code>BCEWithLogitsLoss</code> = sigmoid + binary cross-entropy, applied to raw logits with a float target of the same shape. <code>BCELoss</code> expects probabilities (needs a sigmoid first); adding a sigmoid before <code>BCEWithLogitsLoss</code> applies it twice.`);
 
   add(2, 'PyTorch losses', 1, 'code',
-    `Consider the following model and loss:${code(`model = nn.Sequential(\n    nn.Linear(6, 16),\n    nn.ReLU(),\n    nn.Linear(16, 3)\n)\nloss = nn.MSELoss()`)}Let <code>B</code> denote the batch size. For which shapes of <code>input</code> and <code>target</code> does <code>loss(model(input), target)</code> evaluate correctly?`,
-    [`<code>input : [B, 6], target : [B, 3]</code>`, `<code>input : [B, 6], target : [B]</code>`, `<code>input : [B, 16], target : [B, 3]</code>`, `<code>input : [B, 3], target : [B, 6]</code>`],
-    `The first linear layer needs inputs of shape <code>[*, 6]</code> and the model outputs <code>[*, 3]</code>. <code>MSELoss</code> requires the prediction and target to have the same shape.`);
+    `A sequence tagger outputs raw logits <code>logits</code> of shape <code>[B, T, C]</code> (batch size <code>B</code>, sequence length <code>T</code>, <code>C</code> classes), and ground-truth class indices <code>target</code> have shape <code>[B, T]</code>. Which line computes the cross-entropy loss correctly without reshaping to 2D?`,
+    [ic(`nn.CrossEntropyLoss()(logits.transpose(1, 2), target)`),
+     ic(`nn.CrossEntropyLoss()(logits, target)`),
+     ic(`nn.CrossEntropyLoss()(F.softmax(logits, dim=-1).transpose(1, 2), target)`),
+     ic(`nn.CrossEntropyLoss()(logits, target.unsqueeze(1))`)],
+    `For higher-dimensional inputs, <code>nn.CrossEntropyLoss</code> always expects the class dimension <code>C</code> in <b>position 1</b>: <code>[B, C, T]</code> against target <code>[B, T]</code>. Transposing dims 1 and 2 converts <code>[B, T, C]</code> to <code>[B, C, T]</code>. Passing <code>[B, T, C]</code> directly treats <code>T</code> as the number of classes (and crashes unless <code>T == C</code>); never apply <code>softmax</code> before <code>CrossEntropyLoss</code>.`);
 
   add(2, 'Training loop', 1, 'code',
     `Which of the following is a correct training step in PyTorch?`,
@@ -167,12 +170,12 @@
     [`\\(\\mathbf y-\\mathbf t\\)`, `\\(-\\mathbf t/\\mathbf y\\)`, `\\(\\mathbf y(1-\\mathbf y)\\)`, `\\((\\mathbf y-\\mathbf t)\\odot\\mathbf y\\odot(1-\\mathbf y)\\)`],
     `The softmax Jacobian and the \\(-t/y\\) from the log cancel neatly, leaving \\(\\delta=\\mathbf y-\\mathbf t\\) (Week 1 exercise i). The same simple form appears for a linear output with squared error, and a sigmoid output with binary cross-entropy.`);
 
-  add(2, 'Autograd', 2, 'code',
+  add(2, 'Autograd', 2, 'concept',
     `You want to check a gradient computed by backpropagation numerically. Which finite-difference estimate of \\(f'(x)\\) is the most accurate for small \\(h\\)?`,
     [`\\(\\dfrac{f(x+h)-f(x-h)}{2h}\\)`, `\\(\\dfrac{f(x+h)-f(x)}{2h}\\)`, `\\(\\dfrac{f(x+h)-f(x-h)}{h}\\)`, `\\(\\dfrac{f(x+h)+f(x-h)}{2h}\\)`],
     `The central difference has error \\(O(h^2)\\); the one-sided \\((f(x+h)-f(x))/h\\) has error \\(O(h)\\). The other options are off by a factor of 2 or are not difference quotients at all.`);
 
-  add(2, 'Autograd', 1, 'code',
+  add(2, 'Autograd', 1, 'concept',
     `What is the purpose of the <code>with torch.no_grad():</code> block that is typically wrapped around validation code?`,
     [`It disables the construction of the computation graph, saving memory and time when no gradients are needed.`,
      `It switches dropout and batch-norm layers to evaluation behaviour.`,
@@ -242,12 +245,12 @@
     `L2 = weight decay = MAP estimation with a Gaussian prior. Exact sparsity is associated with L1. Regularisation typically <i>increases</i> the training loss but can reduce the test loss.`);
 
   add(3, 'Dropout', 1, 'code',
-    `Which layers behave differently after calling <code>model.eval()</code>?`,
-    [`Dropout (disabled) and batch normalisation (uses running statistics instead of batch statistics).`,
-     `All layers: gradients are no longer computed for any parameter.`,
-     `Only the final layer: the softmax is replaced by an argmax.`,
-     `ReLU and max pooling, which become linear at test time.`],
-    `<code>model.eval()</code> only switches the mode flag used by layers such as <code>Dropout</code> and <code>BatchNorm</code>. It does <b>not</b> disable gradient computation — that is <code>torch.no_grad()</code>.`);
+    `What is printed by the following PyTorch snippet?${code(`drop = nn.Dropout(p=0.5)\nx = torch.ones(4)\ndrop.eval()\nprint(drop(x))`)}`,
+    [`<code>tensor([1., 1., 1., 1.])</code>`,
+     `<code>tensor([0.5000, 0.5000, 0.5000, 0.5000])</code>`,
+     `<code>tensor([2., 2., 2., 2.])</code>`,
+     `A random tensor with roughly half <code>0.</code> and half <code>2.</code>`],
+    `After calling <code>drop.eval()</code>, inverted dropout acts as the identity function — it neither zeroes elements nor rescales them. During training (<code>drop.train()</code>), surviving entries are scaled by \\(1/(1-p)=2\\) so that no rescaling is needed at evaluation time.`);
 
   add(3, 'Dropout', 2, 'concept',
     `Which interpretation of dropout is given in Prince (2023, ch. 9)?`,
@@ -429,12 +432,12 @@
     `Gates must lie in (0, 1) to act as soft switches → sigmoid. The candidate values lie in (−1, 1) → tanh. \\(\\mathbf h_t=\\mathbf o_t\\odot\\tanh(\\mathbf c_t)\\).`);
 
   add(5, 'PyTorch RNNs', 1, 'code',
-    `We want an LSTM that classifies sequences into 4 classes (many-to-one). The input is a batch of shape <code>[B, T, 20]</code>. The model should return logits of shape <code>[B, 4]</code>. Which snippet is correct?`,
-    [code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(input_size=20, hidden_size=64, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        z, (h_n, c_n) = self.lstm(x)\n        return self.linear(z[:, -1])`),
-     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(input_size=20, hidden_size=64, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        z, (h_n, c_n) = self.lstm(x)\n        return self.linear(z[-1])`),
-     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(input_size=20, hidden_size=64, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        z, (h_n, c_n) = self.lstm(x)\n        return self.linear(z)`),
-     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(input_size=20, hidden_size=4, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        z, (h_n, c_n) = self.lstm(x)\n        return self.linear(z[:, -1])`)],
-    `With <code>batch_first=True</code>, <code>z</code> has shape <code>[B, T, 64]</code>; the last time step is <code>z[:, -1]</code> → <code>[B, 64]</code> → linear → <code>[B, 4]</code>. <code>z[-1]</code> would pick the last <i>batch element</i>; passing all of <code>z</code> gives per-time-step outputs <code>[B, T, 4]</code>; the last option has mismatching sizes.`);
+    `We want a <b>2-layer</b> unidirectional LSTM that classifies batches of sequences of shape <code>[B, T, 20]</code> into 4 classes (many-to-one), returning logits of shape <code>[B, 4]</code> from the <b>top layer's</b> final hidden state. Which snippet is correct?`,
+    [code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(20, 64, num_layers=2, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        _, (h_n, c_n) = self.lstm(x)\n        return self.linear(h_n[-1])`),
+     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(20, 64, num_layers=2, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        _, (h_n, c_n) = self.lstm(x)\n        return self.linear(h_n[0])`),
+     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(20, 64, num_layers=2, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        _, (h_n, c_n) = self.lstm(x)\n        return self.linear(h_n)`),
+     code(`class Model(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.lstm = nn.LSTM(20, 64, num_layers=2, batch_first=True)\n        self.linear = nn.Linear(64, 4)\n    def forward(self, x):\n        _, (h_n, c_n) = self.lstm(x)\n        return self.linear(c_n[-1])`)],
+    `<code>h_n</code> always has shape <code>[num_layers, B, H] = [2, B, 64]</code> regardless of <code>batch_first</code>. Index <code>-1</code> selects the top layer's final hidden state of shape <code>[B, 64]</code>, which <code>self.linear</code> maps to <code>[B, 4]</code>. <code>h_n[0]</code> is layer 1; passing <code>h_n</code> directly returns <code>[2, B, 4]</code>; <code>c_n[-1]</code> is the cell state rather than the hidden state.`);
 
   add(5, 'PyTorch RNNs', 2, 'code',
     `For a <b>single-layer, unidirectional</b> LSTM with default arguments, <code>z, (h_n, c_n) = lstm(x)</code> where <code>x</code> has shape <code>[T, B, input_size]</code>. Which expression is <code>True</code>?`,
@@ -503,13 +506,13 @@
      `They are needed to make the attention weights sum to one.`],
     `Permuting the inputs of a self-attention layer just permutes its outputs. Positional encodings (learned or sinusoidal, added to the embeddings) break this symmetry. Blocking attention to the future is the job of the causal mask.`);
 
-  add(6, 'Masked attention', 1, 'code',
-    `In a decoder, position \\(i\\) must not attend to positions \\(j>i\\). Given attention logits <code>scores</code> of shape <code>[T, T]</code> (row = query, column = key), which snippet computes correctly masked attention weights?`,
-    [code(`mask = torch.tril(torch.ones(T, T))\nscores = scores.masked_fill(mask == 0, float('-inf'))\nw = torch.softmax(scores, dim=-1)`),
-     code(`mask = torch.tril(torch.ones(T, T))\nw = torch.softmax(scores, dim=-1)\nw = w.masked_fill(mask == 0, float('-inf'))`),
-     code(`mask = torch.triu(torch.ones(T, T))\nscores = scores.masked_fill(mask == 0, float('-inf'))\nw = torch.softmax(scores, dim=-1)`),
-     code(`mask = torch.tril(torch.ones(T, T))\nscores = scores.masked_fill(mask == 0, 0.0)\nw = torch.softmax(scores, dim=-1)`)],
-    `Keep the lower triangle (key index ≤ query index) and set the rest to \\(-\\infty\\) <i>before</i> the softmax, so that those weights become exactly 0 and the rest still sum to 1. Setting logits to 0 does not remove them (\\(e^0=1\\)); <code>triu</code> would let tokens see only the future.`);
+  add(6, 'Attention theory', 1, 'code',
+    `In an encoder–decoder transformer, the decoder has hidden states <code>dec</code> of shape <code>[B, T_dec, d]</code> and the encoder has outputs <code>enc</code> of shape <code>[B, T_enc, d]</code>. Which snippet implements scaled <b>cross-attention</b> returning shape <code>[B, T_dec, d]</code>?`,
+    [code(`Q = W_q(dec)\nK = W_k(enc)\nV = W_v(enc)\nscores = (Q @ K.transpose(-2, -1)) / (d ** 0.5)\nout = F.softmax(scores, dim=-1) @ V`),
+     code(`Q = W_q(enc)\nK = W_k(dec)\nV = W_v(dec)\nscores = (Q @ K.transpose(-2, -1)) / (d ** 0.5)\nout = F.softmax(scores, dim=-1) @ V`),
+     code(`Q = W_q(dec)\nK = W_k(enc)\nV = W_v(enc)\nscores = (Q @ K.transpose(-2, -1)) / (d ** 0.5)\nout = F.softmax(scores, dim=-2) @ V`),
+     code(`Q = W_q(dec)\nK = W_k(enc)\nV = W_v(enc)\nscores = (Q @ K) / (d ** 0.5)\nout = F.softmax(scores, dim=-1) @ V`)],
+    `In cross-attention, <b>queries</b> come from the decoder (<code>[B, T_dec, d]</code>) while <b>keys and values</b> come from the encoder (<code>[B, T_enc, d]</code>). Then <code>scores = Q @ Kᵀ</code> has shape <code>[B, T_dec, T_enc]</code>, softmax over <code>dim=-1</code> normalises across encoder keys for each decoder query, and multiplying by <code>V</code> returns <code>[B, T_dec, d]</code>. Swapping <code>dec</code> and <code>enc</code> returns <code>[B, T_enc, d]</code>; <code>dim=-2</code> normalises over queries; omitting <code>transpose(-2, -1)</code> fails unless <code>T_enc == d</code>.`);
 
   add(6, 'Language models', 1, 'concept',
     `What is the key difference between BERT-style and GPT-style transformers?`,
@@ -608,10 +611,13 @@
      `It guarantees that the latent codes follow a standard normal distribution.`],
     `With enough capacity and no bottleneck (or other regularisation) the identity mapping would be a trivial solution. A Gaussian latent distribution is what the KL term of a <i>variational</i> autoencoder encourages.`);
 
-  add(7, 'Autoencoders', 1, 'code',
-    `Which training step is correct for an autoencoder <code>ae</code> on a batch of images <code>x</code> with labels <code>y</code>?`,
-    [code(`x_hat = ae(x)\nloss = F.mse_loss(x_hat, x)`), code(`x_hat = ae(x)\nloss = F.mse_loss(x_hat, y)`), code(`y_hat = ae(x)\nloss = F.cross_entropy(y_hat, y)`), code(`x_hat = ae(y)\nloss = F.mse_loss(x_hat, x)`)],
-    `An autoencoder is trained <i>without labels</i> to reconstruct its own input: the target is the input itself. (For binarised images a binary cross-entropy between <code>x_hat</code> and <code>x</code> is also common.)`);
+  add(7, 'VAE: ELBO', 1, 'code',
+    `In a VAE for binarised images <code>x</code> (shape <code>[B, 784]</code>), the decoder outputs probabilities <code>x_hat</code> and you have already computed the per-example KL divergence <code>kl</code> (shape <code>[B]</code>, \\(\\ge 0\\)). Which snippet computes the scalar training <code>loss</code> to <b>minimise</b> (negative ELBO)?`,
+    [code(`nll = F.binary_cross_entropy(x_hat, x, reduction='none').sum(dim=1)\nloss = (nll + kl).mean()`),
+     code(`nll = F.binary_cross_entropy(x_hat, x, reduction='none').sum(dim=1)\nloss = (nll - kl).mean()`),
+     code(`nll = F.binary_cross_entropy(x_hat, x, reduction='none').sum(dim=1)\nloss = (-nll - kl).mean()`),
+     code(`nll = F.binary_cross_entropy(x_hat, x, reduction='none').sum(dim=1)\nloss = (-nll + kl).mean()`)],
+    `Since \\(\\text{ELBO}=\\log p(\\mathbf x|\\mathbf z)-D_{KL}\\) and binary cross-entropy is already the <b>negative</b> log-likelihood (\\(\\text{nll}=-\\log p(\\mathbf x|\\mathbf z)\\ge 0\\)), the negative ELBO to minimise is \\(-\\text{ELBO}=\\text{nll}+D_{KL}\\). Writing <code>nll - kl</code> is a classic sign-flip bug that pushes the KL divergence toward \\(+\\infty\\).`);
 
   add(7, 'Autoencoders', 2, 'concept',
     `In the autoencoder exercise, a classifier is added on top of the latent code and trained with only a small fraction of labelled examples, together with the reconstruction loss on all examples. What is this setting called and why can it help?`,
@@ -855,14 +861,14 @@
     `\\(\\partial L/\\partial z_k=p_k-\\mathbb 1[k=y]\\), so subtract 1 at the true class: \\((0.7,\\,0.2-1,\\,0.1)\\). The entries sum to zero. Gradient descent raises the true logit and lowers each wrong logit in proportion to its probability. Option 2 uses class 1 as the target.`);
 
   add(2, 'Autograd', 3, 'code',
-    `What is printed?${code(`x = torch.tensor(2.0, requires_grad=True)\ny = x ** 2\nz = y.detach() * x\nz.backward()\nprint(x.grad)`)}`,
-    [`<code>tensor(4.)</code>`, `<code>tensor(12.)</code>`, `<code>tensor(8.)</code>`, `<code>None</code>`],
-    `<code>y.detach()</code> has the value 4 but is cut out of the graph, so it acts as a constant: \\(z=4x\\) and \\(dz/dx=4\\). Without the detach, \\(z=x^3\\) and the gradient would be \\(3x^2=12\\). 8 is the gradient through the \\(y\\)-path alone (\\(x\\cdot 2x\\)).`);
+    `What is printed?${code(`a = torch.tensor(3.0, requires_grad=True)\nb = torch.tensor(2.0, requires_grad=False)\nc = a * b + b ** 2\nc.backward()\nprint(a.grad, b.grad)`)}`,
+    [`<code>tensor(2.) None</code>`, `<code>tensor(2.) tensor(7.)</code>`, `<code>tensor(2.) tensor(0.)</code>`, `<code>tensor(5.) None</code>`],
+    `Because <code>b.requires_grad</code> is <code>False</code>, autograd does not compute or store a gradient for <code>b</code>, so <code>b.grad</code> remains <code>None</code> (not <code>tensor(0.)</code>). For <code>a</code>, \\(\\partial c/\\partial a = b = 2\\), giving <code>tensor(2.)</code>.`);
 
   add(2, 'Autograd', 3, 'code',
-    `What is printed?${code(`w = torch.tensor(3.0, requires_grad=True)\na = w * 2\nwith torch.no_grad():\n    b = w * 5\nc = a + b\nc.backward()\nprint(w.grad)`)}`,
-    [`<code>tensor(2.)</code>`, `<code>tensor(7.)</code>`, `<code>tensor(5.)</code>`, `A <code>RuntimeError</code>, because <code>c</code> does not require gradients`],
-    `Inside <code>no_grad</code> the operation is not recorded, so <code>b</code> is a constant (15). <code>c = 2w + 15</code> still depends on <code>w</code> through <code>a</code>, so <code>c</code> requires grad and \\(dc/dw=2\\).`);
+    `What is printed?${code(`w = torch.tensor(2.0, requires_grad=True)\nl1 = w ** 2\nl1.backward()\nl2 = 3 * w\nl2.backward()\nprint(w.grad)`)}`,
+    [`<code>tensor(7.)</code>`, `<code>tensor(3.)</code>`, `<code>tensor(4.)</code>`, `A <code>RuntimeError</code>, because <code>backward()</code> cannot be called twice without zeroing <code>w.grad</code>`],
+    `PyTorch <b>accumulates</b> (adds) gradients into <code>.grad</code> across calls to <code>.backward()</code>. The first call adds \\(2w=4\\), and the second adds \\(3\\), leaving <code>w.grad == tensor(7.)</code>. This is why training loops must call <code>optimizer.zero_grad()</code> each iteration.`);
 
   add(2, 'Loss functions', 3, 'calc',
     `For a particular input \\(x\\), the target is \\(y=0\\) with probability 0.6 and \\(y=10\\) with probability 0.4. A very flexible model is trained on plenty of data with the <b>absolute-error</b> loss \\(|f(x)-y|\\). Which prediction \\(f(x)\\) does it converge to?`,
@@ -1161,12 +1167,12 @@
 
   // ---------- Week 2: Losses, Autograd & Init ----------
   add(2, 'Loss functions', 1, 'code',
-    `A network with one hidden layer of size 16 takes inputs of shape <code>[B, 5]</code> and predicts the mean and standard deviation of a Gaussian over <code>target</code> of shape <code>[B]</code>. Recall \\(-\\log p(t\\mid\\mu,\\sigma)=\\log\\sigma+\\frac12\\big(\\frac{t-\\mu}{\\sigma}\\big)^2+\\text{const}\\). Which snippet implements this correctly?`,
-    [code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\ndef loss(y, target):\n    return (y[:, 1] + 0.5 * ((target - y[:, 0]) / torch.exp(y[:, 1]))**2).mean()`),
-     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2), nn.Softplus())\ndef loss(y, target):\n    return (torch.log(y[:, 1]) + 0.5 * ((target - y[:, 0]) / y[:, 1])**2).mean()`),
-     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\ndef loss(y, target):\n    return (torch.log(y[:, 1]) + 0.5 * ((target - y[:, 0]) / y[:, 1])**2).mean()`),
-     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 1))\ndef loss(y, target):\n    return ((y - target)**2).mean()`)],
-    `Interpreting <code>y[:, 0]</code> as \\(\\mu\\) and <code>y[:, 1]</code> as \\(\\log\\sigma\\) leaves \\(\\mu\\) unconstrained while guaranteeing \\(\\sigma=e^{y_{:,1}}>0\\), and \\(\\log\\sigma\\) is simply <code>y[:, 1]</code>. Putting <code>nn.Softplus()</code> on the whole layer forces \\(\\mu>0\\); raw <code>y[:, 1]</code> can be negative (<code>log</code> → NaN).`);
+    `A network maps inputs of shape <code>[B, 5]</code> to two outputs <code>y</code> of shape <code>[B, 2]</code>, where <code>y[:, 0]</code> predicts the Gaussian mean \\(\\mu\\) and <code>y[:, 1]</code> predicts the <b>log-variance</b> \\(\\log\\sigma^2\\) for scalar targets <code>target</code> of shape <code>[B]</code>. Recall \\(-\\log p(t\\mid\\mu,\\sigma^2)=\\frac12\\log\\sigma^2+\\frac{(t-\\mu)^2}{2\\sigma^2}+\\text{const}\\). Which snippet implements this correctly?`,
+    [code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\ndef loss(y, target):\n    mu, logvar = y[:, 0], y[:, 1]\n    return (0.5 * (logvar + (target - mu)**2 / torch.exp(logvar))).mean()`),
+     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\ndef loss(y, target):\n    mu, logvar = y[:, 0], y[:, 1]\n    return (logvar + 0.5 * (target - mu)**2 / torch.exp(logvar)).mean()`),
+     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2), nn.Softplus())\ndef loss(y, target):\n    mu, logvar = y[:, 0], y[:, 1]\n    return (0.5 * (logvar + (target - mu)**2 / torch.exp(logvar))).mean()`),
+     code(`model = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\ndef loss(y, target):\n    mu, logvar = y[:, 0], y[:, 1]\n    return (0.5 * (logvar + ((target - mu) / torch.exp(logvar))**2)).mean()`)],
+    `With \\(\\text{logvar}=\\log\\sigma^2\\), we have \\(\\sigma^2=\\exp(\\text{logvar})>0\\) and \\(\\log\\sigma=\\frac12\\text{logvar}\\), so the NLL is \\(\\frac12\\big(\\text{logvar}+(t-\\mu)^2/\\exp(\\text{logvar})\\big)\\). Omitting <code>0.5</code> on <code>logvar</code> confuses \\(\\log\\sigma^2\\) with \\(\\log\\sigma\\); putting <code>nn.Softplus()</code> on the layer constrains both \\(\\mu>0\\) and \\(\\sigma^2>1\\); squaring <code>torch.exp(logvar)</code> divides by \\(\\sigma^4\\) instead of \\(\\sigma^2\\).`);
 
   add(2, 'Loss functions', 2, 'code',
     `You predict non-negative integer counts <code>target</code> (shape <code>[B]</code>) from inputs <code>[B, 6]</code> using a Poisson model (Prince ch. 5): \\(-\\log p(y\\mid\\lambda)=\\lambda-y\\log\\lambda+\\text{const}\\) with rate \\(\\lambda>0\\). Which snippet implements this correctly?`,
@@ -1185,12 +1191,12 @@
     `In PyTorch, <code>nn.CrossEntropyLoss</code> is literally <code>nn.LogSoftmax(dim=1)</code> followed by <code>nn.NLLLoss</code>. Passing plain probabilities from <code>Softmax</code> into <code>NLLLoss</code> omits the logarithm; passing <code>LogSoftmax</code> into <code>CrossEntropyLoss</code> applies log-softmax twice.`);
 
   add(2, 'Initialisation', 1, 'code',
-    `Which snippet applies He (Kaiming) normal initialisation for a linear layer followed by a ReLU activation in PyTorch?`,
-    [ic(`nn.init.kaiming_normal_(layer.weight, nonlinearity='relu')`),
-     ic(`nn.init.zeros_(layer.weight)`),
-     ic(`nn.init.constant_(layer.weight, 1.0)`),
-     ic(`nn.init.normal_(layer.weight, mean=0.0, std=1.0)`)],
-    `<code>kaiming_normal_</code> sets \\(\\sigma^2=2/D_{\\text{in}}\\) for ReLU layers (the trailing underscore means in-place). Zero or constant initialisation breaks symmetry; standard normal (\\(\\sigma^2=1\\)) causes activations to explode when \\(D_{\\text{in}}\\) is large.`);
+    `You want to initialise the weight matrix of a <code>nn.Linear</code> layer followed by a <b>ReLU</b> activation from a zero-mean normal distribution with variance \\(\\sigma^2=2/D_{\\text{in}}\\) so that forward activation variance stays constant. Which PyTorch call does this?`,
+    [ic(`nn.init.kaiming_normal_(layer.weight, mode='fan_in', nonlinearity='relu')`),
+     ic(`nn.init.kaiming_normal_(layer.weight, mode='fan_out', nonlinearity='relu')`),
+     ic(`nn.init.xavier_normal_(layer.weight)`),
+     ic(`nn.init.kaiming_normal_(layer.weight, mode='fan_in', nonlinearity='sigmoid')`)],
+    `<code>kaiming_normal_</code> with <code>mode='fan_in'</code> and <code>nonlinearity='relu'</code> sets \\(\\sigma^2=\\text{gain}^2/D_{\\text{in}}=2/D_{\\text{in}}\\) (He forward initialisation). <code>mode='fan_out'</code> uses \\(D_{\\text{out}}\\) (backward pass); <code>xavier_normal_</code> uses \\(2/(D_{\\text{in}}+D_{\\text{out}})\\) (for linear/tanh); <code>nonlinearity='sigmoid'</code> uses gain 1 instead of \\(\\sqrt 2\\).`);
 
   add(2, 'PyTorch losses', 2, 'code',
     `A regression model outputs <code>pred</code> of shape <code>[32, 1]</code>, while <code>target</code> has shape <code>[32]</code>. Consider:${code(`loss = ((pred - target) ** 2).mean()`)}What happens?`,
@@ -1234,12 +1240,12 @@
     `Proper evaluation uses <b>both</b> <code>model.eval()</code> (disables dropout and freezes batch-norm stats) and <code>with torch.no_grad():</code> (skips building the autograd graph), then restores <code>model.train()</code> before training resumes. Calling <code>loss.backward()</code> inside <code>no_grad()</code> raises an error.`);
 
   add(3, 'Regularisation', 1, 'code',
-    `Which snippet configures AdamW with learning rate \\(10^{-3}\\) and weight decay \\(10^{-2}\\) in PyTorch?`,
-    [ic(`optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)`),
-     ic(`optimizer = torch.optim.AdamW(model, lr=1e-3, weight_decay=1e-2)`),
-     ic(`loss = nn.CrossEntropyLoss(weight_decay=1e-2)`),
-     ic(`optimizer = torch.optim.AdamW(model.parameters(), lr=1e-2, dropout=1e-3)`)],
-    `PyTorch optimisers take an iterable of parameters (<code>model.parameters()</code>, not <code>model</code> itself) and accept <code>weight_decay</code> as a keyword argument. <code>CrossEntropyLoss</code> has no <code>weight_decay</code> argument.`);
+    `Instead of using the optimiser's <code>weight_decay</code> argument, you want to add an explicit L2 regularisation penalty \\(\\frac{\\lambda}{2}\\sum_i \\phi_i^2\\) to the data loss <code>loss</code> in PyTorch. Which snippet is correct?`,
+    [code(`l2 = sum((p ** 2).sum() for p in model.parameters())\ntotal_loss = loss + 0.5 * lam * l2`),
+     code(`l2 = sum(p.sum() for p in model.parameters())\ntotal_loss = loss + 0.5 * lam * l2`),
+     code(`l2 = sum((p ** 2).sum() for p in model.parameters())\ntotal_loss = loss - 0.5 * lam * l2`),
+     code(`total_loss = loss + 0.5 * lam * (out ** 2).sum()`)],
+    `L2 regularisation adds \\(+\\frac{\\lambda}{2}\\sum \\phi_i^2\\) over all model parameters to the data loss. Omitting <code>** 2</code> sums signed weights (pushing them to \\(-\\infty\\)); subtracting the penalty encourages weights to grow without bound; penalising <code>out ** 2</code> shrinks activations rather than weights.`);
 
   add(3, 'Batch normalisation', 2, 'code',
     `An activation tensor <code>x</code> from a 1D convolutional layer has shape <code>[B, C, L]</code> where <code>B=16, C=32, L=50</code>. Which layer normalises each channel across the batch and length dimensions?`,
@@ -1267,12 +1273,12 @@
     `Replacing <code>model.fc</code> adapts the output to 5 classes while keeping <code>requires_grad=True</code> on all layers, and passing <code>model.parameters()</code> lets the optimiser update the entire network (usually with a smaller learning rate). Options 2 and 4 only train <code>model.fc</code>.`);
 
   add(4, 'CNN design', 2, 'code',
-    `Which PyTorch call raises a <code>ValueError</code>?`,
-    [ic(`nn.Conv2d(3, 16, kernel_size=3, stride=2, padding='same')`),
-     ic(`nn.Conv2d(3, 16, kernel_size=3, stride=1, padding='same')`),
-     ic(`nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1)`),
-     ic(`nn.Conv2d(3, 16, kernel_size=5, stride=1, padding=2)`)],
-    `In PyTorch, <code>padding='same'</code> is only supported when <code>stride=1</code> (since stride &gt; 1 downsamples the spatial size regardless of padding). With <code>stride=2</code>, specify an integer padding such as <code>padding=1</code>.`);
+    `You want a 2-layer CNN that classifies inputs of shape <code>[B, 3, 16, 16]</code> into 10 classes. Only <b>one</b> of the snippets below runs without a shape or channel mismatch error. Which one?`,
+    [code(`nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 4 * 4, 10),\n)`),
+     code(`nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(8, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 4 * 4, 10),\n)`),
+     code(`nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 8 * 8, 10),\n)`),
+     code(`nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=0),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(32 * 4 * 4, 10),\n)`)],
+    `Track <code>[C, H, W]</code>: <code>[3, 16, 16]</code> → conv1 (k=3, p=1) → <code>[16, 16, 16]</code> → pool(2) → <code>[16, 8, 8]</code> → conv2 (in=16, out=32, k=3, p=1) → <code>[32, 8, 8]</code> → pool(2) → <code>[32, 4, 4]</code> → flatten → <code>32×4×4 = 512</code>. Option 2 has a channel mismatch (16 vs 8); option 3 forgets the second pooling; option 4 uses <code>padding=0</code> on conv2, shrinking 8→6→3 so flattened size is <code>32×3×3 = 288</code>.`);
 
   add(4, 'Conv parameters', 2, 'code',
     `Which snippet implements a <b>depthwise separable</b> 3×3 convolution mapping <code>C_in</code> channels to <code>C_out</code> channels (preserving spatial size)?`,
