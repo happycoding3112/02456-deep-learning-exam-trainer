@@ -419,6 +419,26 @@
     else if (P.state.revealed && (k === 'enter' || k === 'n')) { e.preventDefault(); nextPractice(); }
   });
 
+  // ---------- theme toggle (Antigravity dark default + light mode) ----------
+  const THEME_KEY = KEY + '_theme';
+  const SUN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+  const MOON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  function applyTheme(t) {
+    const theme = t === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = $('#theme-toggle');
+    if (btn) {
+      btn.innerHTML = theme === 'dark' ? SUN_SVG : MOON_SVG;
+      btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
+  }
+  let savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) { /* ignore */ }
+  applyTheme(savedTheme);
+  const themeBtn = $('#theme-toggle');
+  if (themeBtn) themeBtn.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
   if (!window.katex) $('#offline').hidden = false;
   let startTab = 'practice';
   try { startTab = localStorage.getItem(KEY + '_tab') || 'practice'; } catch (e) { /* ignore */ }
