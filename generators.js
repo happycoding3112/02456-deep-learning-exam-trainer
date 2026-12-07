@@ -402,7 +402,7 @@
     };
   });
 
-  add('w3_res_paths', 3, 'Residual networks', 2, 'calc', () => {
+  add('w3_res_paths', 3, 'Residual networks', 1, 'calc', () => {
     const K = ri(3, 8);
     return {
       q: `A residual network consists of \\(K=${K}\\) residual blocks in sequence, each computing \\(\\mathbf h_{k+1}=\\mathbf h_k+f_k(\\mathbf h_k)\\). When the network is "unravelled", how many distinct computational paths lead from the input to the output?`,
@@ -1431,6 +1431,123 @@
       q: `A graph has <code>N=${N}</code> nodes with adjacency matrix <code>A</code> (<code>[${N}, ${N}]</code>), node features <code>H</code> (<code>[${N}, ${D}]</code>), and layer weight <code>W</code> (<code>[${D}, ${H}]</code>). Which PyTorch snippet computes one GCN layer with self-loops and ReLU, followed by a permutation-invariant graph-level mean readout of shape <code>[${H}]</code>?`,
       o: [ok, d1, d2, d3],
       s: `Self-loops require <code>torch.eye(${N})</code> (matching <code>A</code>'s <code>[${N}, ${N}]</code> shape, not <code>${D}</code>). The matrix product <code>A_hat @ H @ W</code> has shape <code>[${N}, ${H}]</code> (multiplying <code>W @ H</code> fails dimensionally), and <code>.mean(dim=0)</code> averages across nodes to yield <code>[${H}]</code> (<code>dim=1</code> would average across features, giving <code>[${N}]</code>).`,
+    };
+  });
+
+  // W1: Missing middle layer in nn.Sequential
+  add('w1_seq_missing_layer', 1, 'PyTorch networks', 1, 'code', () => {
+    let d_in, h1, h2, d_out;
+    do {
+      d_in = pick([10, 16, 20, 28]);
+      h1 = pick([48, 64, 96, 128]);
+      h2 = pick([12, 24, 32, 40]);
+      d_out = pick([3, 4, 5, 8]);
+    } while (new Set([d_in, h1, h2, d_out]).size < 4);
+    const act = pick(['ReLU', 'Tanh']);
+    return {
+      q: `Consider the following PyTorch model applied to an input tensor of shape <code>[B, ${d_in}]</code>, returning logits of shape <code>[B, ${d_out}]</code>:${code(`model = nn.Sequential(\n    nn.Linear(${d_in}, ${h1}),\n    nn.${act}(),\n    layer,\n    nn.${act}(),\n    nn.Linear(${h2}, ${d_out})\n)`)}Which of the following can be used as <code>layer</code>?`,
+      o: [
+        ic('nn.Linear(' + h1 + ', ' + h2 + ')'),
+        ic('nn.Linear(' + d_in + ', ' + h2 + ')'),
+        ic('nn.Linear(' + h2 + ', ' + h1 + ')'),
+        ic('nn.Linear(' + h1 + ', ' + d_out + ')'),
+      ],
+      s: `The first layer outputs shape <code>[B, ${h1}]</code> (preserved by <code>nn.${act}()</code>), and the final layer expects input shape <code>[B, ${h2}]</code>. Since <code>nn.Linear(in_features, out_features)</code> takes the input dimension first and output dimension second, <code>layer</code> must be <code>nn.Linear(${h1}, ${h2})</code>. Using <code>(${d_in}, ${h2})</code> mismatches the first layer's output (${h1}); <code>(${h2}, ${h1})</code> swaps input and output sizes; and <code>(${h1}, ${d_out})</code> mismatches the final layer's input (${h2}).`,
+    };
+  });
+
+  // W3: Dropout weight-scaling inference rule (Prince Section 9.3.3)
+  add('w3_dropout_weight_scaling', 3, 'Dropout', 1, 'calc', () => {
+    const [a, b] = pick([[1, 4], [1, 3], [1, 5], [2, 5], [3, 5], [3, 4]]);
+    return {
+      q: `A fully connected neural network is trained with dropout: at each training step, the output of each hidden unit is set to zero with probability \\(\\rho = ${frac(a, b)}\\), and the remaining outputs are <b>not</b> rescaled during training. At test time, all hidden units are used. By which factor should the outgoing weights of the hidden units be multiplied at test time so that the expected input to the next layer is the same as during training?`,
+      o: mo([frac(b - a, b), frac(a, b), '1', frac(b, b - a)]),
+      s: `During training, each hidden unit is kept with probability \\(1 - \\rho = 1 - ${frac(a, b)} = ${frac(b - a, b)}\\), so its expected output is \\(1 - \\rho\\) times its unmasked activation. By the weight-scaling inference rule (Prince, 2023, Section 9.3.3), multiplying the outgoing weights by \\(1 - \\rho = ${frac(b - a, b)}\\) at test time matches the training-time expectation. (Note: PyTorch's <code>nn.Dropout</code> instead uses inverted dropout, scaling remaining outputs by \\(\\frac{1}{1-\\rho} = ${frac(b, b - a)}\\) during training and multiplying by \\(1\\) at test time.)`,
+    };
+  });
+
+  // W4: Transfer learning — freezing pre-trained backbone before replacing head
+  add('w4_transfer_freeze', 4, 'Transfer learning', 1, 'code', () => {
+    const feat = pick([256, 512, 1024, 2048]);
+    const nNew = pick([5, 10, 12, 20, 50]);
+    const head = pick(['fc', 'classifier']);
+    const o0 = code(`for param in model.parameters():\n    param.requires_grad = False\nmodel.${head} = nn.Linear(${feat}, ${nNew})`);
+    const o1 = code(`model.${head} = nn.Linear(${feat}, ${nNew})\nfor param in model.parameters():\n    param.requires_grad = False`);
+    const o2 = code(`model.${head} = nn.Linear(${feat}, ${nNew})`);
+    const o3 = code(`for param in model.${head}.parameters():\n    param.requires_grad = False\nmodel.${head} = nn.Linear(${feat}, ${nNew})`);
+    return {
+      q: `You load a convolutional network <code>model</code> pre-trained on ImageNet (1000 classes) whose last layer is <code>model.${head} = nn.Linear(${feat}, 1000)</code>. You want to train <b>only</b> a new last layer for ${nNew} classes while keeping all other parameters fixed (setting <code>param.requires_grad = False</code> excludes a parameter from training, and parameters of a newly created layer have <code>requires_grad = True</code>). Which PyTorch snippet achieves this?`,
+      o: [o0, o1, o2, o3],
+      s: `Freezing all <code>model.parameters()</code> first sets <code>requires_grad = False</code> on every pre-trained parameter, and then assigning <code>model.${head} = nn.Linear(${feat}, ${nNew})</code> creates new head parameters with <code>requires_grad = True</code>. Replacing <code>model.${head}</code> before the loop freezes the new layer as well (no parameters train); replacing it without freezing leaves all backbone parameters trainable; and freezing only <code>model.${head}.parameters()</code> before replacement freezes the discarded head while leaving the backbone trainable.`,
+    };
+  });
+
+  // W8: Undirected graph drawing to adjacency matrix
+  add('w8_graph_to_adj', 8, 'Adjacency matrix', 1, 'calc', () => {
+    const { edges, A } = randGraph(4, pick([0, 1, 2]));
+    const AplusI = A.map((r, i) => r.map((v, j) => (i === j ? 1 : v)));
+    const Aupper = A.map((r, i) => r.map((v, j) => (i < j ? v : 0)));
+    const nonEdges = [];
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (!A[i][j]) nonEdges.push([i, j]);
+    const [u1, v1] = pick(edges);
+    const [u2, v2] = pick(nonEdges);
+    const Awrong = A.map((r) => r.slice());
+    Awrong[u1][v1] = Awrong[v1][u1] = 0;
+    Awrong[u2][v2] = Awrong[v2][u2] = 1;
+    const edgeStr = edges
+      .map(([a, b]) => [Math.min(a, b) + 1, Math.max(a, b) + 1])
+      .sort((x, y) => x[0] - y[0] || x[1] - y[1])
+      .map(([a, b]) => `(${a},${b})`)
+      .join(', ');
+    return {
+      q: `Consider the undirected graph shown below (no self-loops).${graphSVG(4, edges)}What is its adjacency matrix \\(A\\), where \\(A_{uv} = 1\\) if nodes \\(u\\) and \\(v\\) are connected and \\(0\\) otherwise?`,
+      o: mo([mat(A), mat(AplusI), mat(Aupper), mat(Awrong)]),
+      s: `The undirected edges (1-indexed) are ${edgeStr}. Because the graph is undirected with no self-loops, \\(A\\) is symmetric (\\(A_{uv} = A_{vu}\\)) with zeros on the diagonal, giving ${m(mat(A))}. Putting 1s on the diagonal gives \\(A + I\\) (self-loops); keeping only the upper triangle omits the symmetric entries \\(A_{vu}\\); and swapping edge \\((${Math.min(u1, v1) + 1},${Math.max(u1, v1) + 1})\\) with non-edge \\((${Math.min(u2, v2) + 1},${Math.max(u2, v2) + 1})\\) mismatches the graph.`,
+    };
+  });
+
+  // W8: GNN layer with separate self and neighbour weights by hand (Mock Q10 pattern)
+  add('w8_gnn_separate_weights', 8, 'GCN by hand', 1, 'calc', () => {
+    const buildAdj = (es) => {
+      const M = randMat(3, 3, () => 0);
+      for (const [a, b] of es) { M[a][b] = 1; M[b][a] = 1; }
+      return M;
+    };
+    const evalLayer = (Amat, Xvec, ws, wn, bias) => {
+      const XA = [0, 1, 2].map((j) => sum([0, 1, 2].map((i) => Xvec[i] * Amat[i][j])));
+      const pre = Xvec.map((v, j) => ws * v + wn * XA[j] + bias);
+      const ans = pre.map(relu);
+      const dNoRelu = pre;
+      const dNoBias = Xvec.map((v, j) => relu(ws * v + wn * XA[j]));
+      const dSwap = Xvec.map((v, j) => relu(wn * v + ws * XA[j] + bias));
+      return { XA, pre, ans, dNoRelu, dNoBias, dSwap };
+    };
+    let edges = pick([[[0, 1], [0, 2], [1, 2]], [[0, 1], [0, 2], [1, 2]], [[0, 1], [1, 2]], [[0, 1], [0, 2]], [[0, 2], [1, 2]]]);
+    let A = buildAdj(edges);
+    let X, wSelf, wNeigh, b, res, ok = false;
+    for (let t = 0; t < 100; t++) {
+      X = [ri(-2, 3), ri(-2, 3), ri(-2, 3)];
+      wSelf = pick([-2, -1, 1, 2]);
+      wNeigh = pick([-2, -1, 1, 2].filter((v) => v !== wSelf));
+      b = pick([-2, -1, 1, 2]);
+      res = evalLayer(A, X, wSelf, wNeigh, b);
+      const strs = [res.ans, res.dNoRelu, res.dNoBias, res.dSwap].map((v) => mat([v]));
+      if (res.pre.some((v) => v < 0) && res.pre.some((v) => v > 0) && new Set(strs).size === 4) {
+        ok = true;
+        break;
+      }
+    }
+    if (!ok) {
+      edges = [[0, 1], [0, 2], [1, 2]];
+      A = buildAdj(edges);
+      X = [2, -1, 1]; wSelf = 1; wNeigh = -1; b = 1;
+      res = evalLayer(A, X, wSelf, wNeigh, b);
+    }
+    const { XA, pre, ans, dNoRelu, dNoBias, dSwap } = res;
+    return {
+      q: `Consider the 3-node undirected graph shown below with adjacency matrix \\(A\\) (no self-loops) and scalar node features stored as columns of \\(X = ${mat([X])}\\).${graphSVG(3, edges)}A graph neural network layer computes ${dm(R`H = \mathrm{ReLU}\!\left(W_{\mathrm{self}} X + W_{\mathrm{neigh}} X A + b\mathbf{1}^\top\right)`)} with \\(W_{\\mathrm{self}} = ${wSelf}\\), \\(W_{\\mathrm{neigh}} = ${wNeigh}\\), \\(b = ${b}\\), and \\(\\mathbf{1}^\\top = \\begin{bmatrix}1 & 1 & 1\\end{bmatrix}\\). What is the output \\(H\\)?`,
+      o: mo([mat([ans]), mat([dNoRelu]), mat([dNoBias]), mat([dSwap])]),
+      s: `First compute each node's neighbour sum: \\(XA = ${mat([XA])}\\). Then compute the pre-activation \\(W_{\\mathrm{self}}X + W_{\\mathrm{neigh}}XA + b\\mathbf{1}^\\top = ${par(wSelf)}${mat([X])} + ${par(wNeigh)}${mat([XA])} + ${par(b)}\\begin{bmatrix}1&1&1\\end{bmatrix} = ${mat([pre])}\\). Applying \\(\\mathrm{ReLU}\\) elementwise gives \\(H = ${mat([ans])}\\). (The distractors omit \\(\\mathrm{ReLU}\\), omit the bias \\(b\\), or swap \\(W_{\\mathrm{self}}\\) and \\(W_{\\mathrm{neigh}}\\).)`,
     };
   });
 

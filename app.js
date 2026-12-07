@@ -240,11 +240,16 @@
 
   function buildExam(n, mode) {
     const weeks = shuffle([1, 2, 3, 4, 5, 6, 7, 8]), used = new Set(), items = [];
-    // Real 2025 written & mock papers were ~45% PyTorch code snippets and ~55% calculations (0% pure prose concept).
-    const nCode = mode === 'code' ? n : Math.round(n * 0.45);
-    const slots = mode === 'exam' || mode === 'code'
-      ? shuffle([...Array(nCode).fill('code'), ...Array(n - nCode).fill('calc')])
-      : null;
+    // Real 2025–2026 written & mock papers are ~40% PyTorch code, ~50% calculations, and ~10% concepts.
+    let slots = null;
+    if (mode === 'code') {
+      slots = Array(n).fill('code');
+    } else if (mode === 'exam') {
+      const nConcept = Math.max(1, Math.round(n * 0.1));
+      const nCode = Math.round(n * 0.4);
+      const nCalc = n - nCode - nConcept;
+      slots = shuffle([...Array(nCode).fill('code'), ...Array(nCalc).fill('calc'), ...Array(nConcept).fill('concept')]);
+    }
     for (let i = 0; i < n; i++) {
       const w = weeks[i % 8];
       const d = mode === 'exam' ? 1 : mode === 'hard' ? 2 : mode === 'challenge' ? (Math.random() < 0.6 ? 3 : 2) : Math.random() < 0.35 ? 2 : 1;
@@ -295,11 +300,11 @@
     if (X.phase === 'setup') {
       const f = el('div', 'panel', `
         <h2>Mock exam</h2>
-        <p>A timed paper in the format of the 2025 exam: multiple choice with options A–D and "Don't know", one question after another, mixed across all eight weeks. Solutions are shown only after you hand in.</p>
+        <p>A timed paper in the format of the 2025–2026 exam: multiple choice with options A–D and "Don't know", one question after another, mixed across all eight weeks. Solutions are shown only after you hand in.</p>
         <div class="frow">
           <label class="fsel"><span class="flabel">Questions</span><select id="x-n"><option>8</option><option selected>10</option><option>15</option><option>20</option></select></label>
           <label class="fsel"><span class="flabel">Time</span><select id="x-m"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option><option value="120">120 min</option></select></label>
-          <label class="fsel"><span class="flabel">Difficulty / mix</span><select id="x-d"><option value="exam">Exam level (2025 pattern: ~45% code, ~55% calc)</option><option value="code">PyTorch / code snippets only</option><option value="mixed">Mixed (code, calc &amp; concepts, ~1/3 harder)</option><option value="hard">Harder only</option><option value="challenge">Challenge (above the real exam)</option></select></label>
+          <label class="fsel"><span class="flabel">Difficulty / mix</span><select id="x-d"><option value="exam">Exam level (2025–26 pattern: ~40% code, ~50% calc, ~10% concept)</option><option value="code">PyTorch / code snippets only</option><option value="mixed">Mixed (code, calc &amp; concepts, ~1/3 harder)</option><option value="hard">Harder only</option><option value="challenge">Challenge (above the real exam)</option></select></label>
         </div>
         <div class="actions"><button type="button" class="btn primary" id="x-start">Start exam</button></div>
         <p class="hint">Check the official exam information for the real duration and how answers are scored; this trainer just counts correct answers.</p>`);

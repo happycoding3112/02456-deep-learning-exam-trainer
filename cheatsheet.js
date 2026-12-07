@@ -9,8 +9,8 @@
   // ---------------- Exam tactics ----------------
   add(0, 'How the exam asks things', R`
 <ul>
-<li>Multiple choice, options A–D plus "Don't know". The 2025 paper had 10 questions; the mock had 8.</li>
-<li>Recurring question types (both papers): <b>count parameters</b>, <b>weight-matrix shapes</b>, <b>one backprop gradient by hand</b>, <b>pick the correct PyTorch snippet</b>, <b>conv / max-pool by hand</b>, <b>conv output size</b>, <b>loss + shapes</b> (MSE vs CrossEntropy), <b>attention by hand / shapes</b>, <b>residual connection</b>, <b>He / Glorot variance</b>, <b>LSTM shapes and many-to-one</b>, <b>Gaussian NLL in code</b>.</li>
+<li>Multiple choice, options A–D plus "Don't know". The 2025 exam had 10 questions and the 2026 mock exam had 10 questions (4 PyTorch code, 5 calculations/graph matrices, 1 VAE ELBO concept).</li>
+<li>Recurring question types (both papers): <b>count parameters</b>, <b>weight-matrix shapes</b>, <b>one backprop gradient by hand</b>, <b>pick the correct PyTorch snippet</b>, <b>conv / max-pool by hand</b>, <b>conv output size</b>, <b>loss + shapes</b> (MSE vs CrossEntropy), <b>attention by hand / shapes</b>, <b>residual connection</b>, <b>He / Glorot variance</b>, <b>LSTM shapes and many-to-one</b>, <b>Gaussian NLL in code</b>, <b>classical dropout weight scaling</b>, <b>transfer learning freezing</b>, <b>manual RNN step</b>, and <b>graph adjacency matrix &amp; separate-weight GNN</b>.</li>
 <li>Formulas you might not remember (init variances, Gaussian NLL, parameter-count formula) were <i>given</i> in the question. You must know how to apply them.</li>
 </ul>`
     + trick(R`For "which snippet is correct" questions, eliminate: (1) wrong <code>in/out</code> sizes between consecutive layers, (2) missing <code>Flatten</code>, (3) a <code>Softmax</code> before <code>CrossEntropyLoss</code>, (4) wrong number of outputs for the loss, (5) wrong indexing (<code>x[-1]</code> vs <code>x[:-1]</code>).`)
@@ -122,10 +122,12 @@
   add(3, 'Regularisation', R`
 <ul>
 <li><b>L2 / weight decay:</b> \(\tilde L=L+\frac\lambda2\sum\phi^2\Rightarrow\phi\leftarrow(1-\alpha\lambda)\phi-\alpha\frac{\partial L}{\partial\phi}\). Equivalent to a Gaussian prior (MAP). L1 gives sparsity.</li>
-<li><b>Dropout(p):</b> training — zero each unit with probability \(p\), scale survivors by \(\frac{1}{1-p}\); evaluation — identity.</li>
+<li><b>Classical dropout (Prince 9.3.3 weight scaling inference rule):</b> training — zero each hidden unit with probability \(\rho\) with <i>no</i> rescaling; test time — multiply outgoing weights by \(1-\rho\).</li>
+<li><b>Inverted dropout (PyTorch <code>nn.Dropout(p)</code>):</b> training — zero each unit with probability \(p\) and scale survivors by \(\frac{1}{1-p}\); test time — identity (no scaling).</li>
 <li><b>Early stopping</b>, <b>data augmentation</b>, <b>ensembling</b> (averaging reduces variance), <b>adding noise</b>, <b>transfer / multi-task / self-supervised learning</b>.</li>
 <li><b>Implicit regularisation:</b> finite step size and SGD noise themselves favour flatter, better-generalising solutions.</li>
 </ul>`
+    + trap(R`Do not mix classical and inverted dropout: Prince's classical rule does <b>not</b> scale during training and instead multiplies weights by \(1-\rho\) at test time, whereas PyTorch's <code>nn.Dropout(p)</code> scales survivors by \(\frac{1}{1-p}\) during training and is the identity at test time.`)
     + trap(R`<code>model.eval()</code> changes Dropout and BatchNorm behaviour. <code>torch.no_grad()</code> turns off gradient tracking. They are independent — use both for evaluation.`));
 
   add(3, 'Residual networks and batch norm', R`
@@ -259,6 +261,7 @@
 <li>Importance-weighted bound with \(K\) samples is tighter: \(\text{ELBO}=\mathcal L_1\le\mathcal L_K\le\log p(\mathbf x)\).</li>
 </ul>`
     + trick(R`KL shortcuts: \(\sigma=1\Rightarrow D_{KL}=\frac12\sum\mu_d^2\). \(\mu=0,\sigma=1\Rightarrow0\). The KL is never negative.`)
+    + trap(R`The KL term inside the ELBO is to the <b>prior</b> \(p(\mathbf z)\), <i>not</i> to the true posterior \(p_\theta(\mathbf z|\mathbf x)\). Making \(\mathrm{KL}(q_\phi\|p)=0\) does <b>not</b> close the gap \(\log p_\theta(\mathbf x)-\mathcal L = D_{KL}\big(q_\phi(\mathbf z|\mathbf x)\,\|\,p_\theta(\mathbf z|\mathbf x)\big)\), and maximising the ELBO w.r.t. the encoder \(\phi\) does <b>not</b> change \(\log p_\theta(\mathbf x)\) — it only tightens the bound.`)
     + code(`z = mu + torch.exp(log_sigma) * torch.randn_like(mu)     # differentiable
 z = torch.distributions.Normal(mu, sigma).rsample()      # same thing (.sample() is NOT differentiable)`));
 
@@ -285,10 +288,11 @@ d_loss = bce(D(x), ones) \\                 g_loss = bce(D(fake), ones)
 
   // ---------------- Week 8 ----------------
   add(8, 'Graph neural networks', R`
-<p>Graph: \(N\) nodes, adjacency \(\mathbf A\in\{0,1\}^{N\times N}\) (symmetric if undirected), node features \(\mathbf X\in\mathbb R^{D\times N}\) (Prince: one <b>column</b> per node).</p>
+<p>Graph: \(N\) nodes, undirected simple-graph adjacency \(\mathbf A\in\{0,1\}^{N\times N}\) (symmetric with zero diagonal: \(A_{ij}=A_{ji}\), \(A_{ii}=0\)), node features \(\mathbf X\in\mathbb R^{D\times N}\) (Prince: one <b>column</b> per node).</p>
 \[\textbf{GCN layer:}\quad\mathbf H_{k+1}=a\big[\boldsymbol\beta_k\mathbf 1^\top+\boldsymbol\Omega_k\mathbf H_k(\mathbf A+\mathbf I)\big]\qquad\text{per node: }\mathbf h_n'=a\Big[\boldsymbol\beta+\boldsymbol\Omega\Big(\mathbf h_n+\sum_{m\in\text{ne}[n]}\mathbf h_m\Big)\Big]\]
+\[\textbf{Separate self / neighbour weights:}\quad H = \mathrm{ReLU}\big(W_{\mathrm{self}}X + W_{\mathrm{neigh}}XA + b\mathbf{1}^\top\big)\]
 <ul>
-<li>Parameters per layer: \(D_{\text{out}}D_{\text{in}}+D_{\text{out}}\) — <b>independent of the number of nodes</b> (shared across nodes).</li>
+<li>\(XA\) sums each node's <b>neighbours'</b> features (without self), while \(W_{\mathrm{self}}X\) transforms the node's own features separately. Parameters: \(2\,D_{\text{out}}D_{\text{in}}+D_{\text{out}}\) (vs \(D_{\text{out}}D_{\text{in}}+D_{\text{out}}\) with shared weights) — always <b>independent of the number of nodes</b>.</li>
 <li>\(+\mathbf I\) includes the node itself. Mean aggregation: \(\mathbf H\mathbf A\mathbf D^{-1}\). Kipf: \(\mathbf H\,\mathbf D^{-1/2}(\mathbf A+\mathbf I)\mathbf D^{-1/2}\).</li>
 <li>\(K\) layers ⇒ each node sees its \(K\)-hop neighbourhood. Too many layers ⇒ <b>over-smoothing</b>.</li>
 <li>Permutation: node outputs <b>equivariant</b>, graph outputs <b>invariant</b>.</li>
@@ -302,7 +306,8 @@ d_loss = bce(D(x), ones) \\                 g_loss = bce(D(fake), ones)
 <tr><td>Number of undirected edges</td><td>\(\frac12\sum_{ij}A_{ij}\)</td></tr>
 <tr><td>Walks of length \(L\) from \(i\) to \(j\)</td><td>\((\mathbf A^L)_{ij}\); \((\mathbf A^2)_{ii}\) = degree of \(i\)</td></tr>
 </table>`
-    + trick(R`GCN by hand: for the asked node, add its own feature and its neighbours' features, multiply by \(\omega\), add \(\beta\), apply ReLU. Two layers: first compute layer 1 for the node <i>and all its neighbours</i>.`));
+    + trick(R`GCN by hand: for the asked node, add its own feature and its neighbours' features, multiply by \(\omega\), add \(\beta\), apply ReLU. Two layers: first compute layer 1 for the node <i>and all its neighbours</i>.`)
+    + trap(R`For an undirected simple graph, the adjacency matrix \(A\) is <b>symmetric with zero diagonal</b> (not \(A+I\) and not upper-triangular). In \(H = \mathrm{ReLU}(W_{\mathrm{self}}X + W_{\mathrm{neigh}}XA + b\mathbf{1}^\top)\), \(XA\) holds only neighbour sums because \(A\) has no self-loops.`));
 
   // ---------------- PyTorch quick reference ----------------
   add(9, 'PyTorch layer quick reference', R`

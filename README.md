@@ -1,6 +1,6 @@
 # 02456 Deep Learning — Exam Trainer
 
-An interactive, zero-dependency web app for practising the **DTU 02456 Deep Learning** written exam (aligned with the 2025 written & mock exam format, course labs, and Simon J.D. Prince's *Understanding Deep Learning*).
+An interactive, zero-dependency web app for practising the **DTU 02456 Deep Learning** written exam (aligned with the 2025–2026 written & mock exam format, course labs, and Simon J.D. Prince's *Understanding Deep Learning*).
 
 It runs entirely in the browser with no build step or backend required — just clone and open `index.html`.
 
@@ -8,15 +8,15 @@ It runs entirely in the browser with no build step or backend required — just 
 
 ## Features
 
-- **291 Question Sources (195 written + 96 parametric generators)** across all 8 course weeks:
-  - **103 PyTorch / code-snippet questions** (83 written + **20 parametric code generators** that regenerate dimensions and layer sizes each time)
-  - **88 hand-calculation questions** (12 written + **76 parametric generators** for parameter counting, backprop, convolutions, pooling, attention, KL/ELBO, GNNs, etc.)
-  - **100 conceptual questions** covering theory and pitfalls
+- **299 Question Sources (198 written + 101 parametric generators)** across all 8 course weeks:
+  - **107 PyTorch / code-snippet questions** (85 written + **22 parametric code generators** that regenerate dimensions and layer sizes each time)
+  - **91 hand-calculation questions** (12 written + **79 parametric generators** for parameter counting, backprop, convolutions, pooling, attention, KL/ELBO, GNNs, etc.)
+  - **101 conceptual questions** covering theory and pitfalls
 - **5 Built-in Modes:**
   1. **Practice** — filter by week (1–8), difficulty (*Exam level*, *Harder*, *Challenge*), type (*Calculation*, *PyTorch / code*, *Concept*), or *"Only questions I got wrong"*. Supports keyboard shortcuts (`A`–`E` to answer, `Enter` / `N` for next).
   2. **All questions** — browse and answer the full bank in order, jump via question index chips, and clear answers to retake.
   3. **Mock exam** — timed A–D + *"Don't know"* exam simulations with solutions hidden until hand-in:
-     - *Exam level (2025 pattern: ~45% code, ~55% calc)*
+     - *Exam level (2025–26 pattern: ~40% code, ~50% calc, ~10% concept)*
      - *PyTorch / code snippets only*
      - *Mixed (code, calc & concepts)*
      - *Harder only* & *Challenge*
@@ -57,8 +57,8 @@ Then open [http://localhost:8000](http://localhost:8000) in your browser.
 ├── index.html       # Single-page shell, navigation tabs, and KaTeX CDN imports
 ├── style.css        # Clean responsive layout, code block styling, and print styles for the cheat sheet
 ├── util.js          # Shared helpers: random sampling, option deduplication, LaTeX/code formatters, SVG network & graph builders
-├── generators.js    # 96 parametric question generators (fresh numbers/shapes every run across Weeks 1–8)
-├── questions.js     # 195 curated static questions (PyTorch code snippets, calculations, concepts, and Challenge set)
+├── generators.js    # 101 parametric question generators (fresh numbers/shapes every run across Weeks 1–8)
+├── questions.js     # 198 curated static questions (PyTorch code snippets, calculations, concepts, and Challenge set)
 ├── cheatsheet.js    # Searchable & printable exam tactics, formulas, and PyTorch quick reference
 ├── app.js           # UI logic for Practice, All questions, Mock exam timer/builder, Cheat sheet, Progress, and localStorage persistence
 └── README.md        # Project overview and usage instructions
