@@ -696,7 +696,7 @@
      `The original loss cannot be differentiated with respect to the generator's parameters.`],
     `This is the "non-saturating" generator loss: in code, binary cross-entropy between \\(D(G(\\mathbf z))\\) and the label <i>real</i>.`);
 
-  add(7, 'GANs', 2, 'code',
+  add(7, 'GANs', 1, 'code',
     `Which snippet computes the <b>discriminator</b> loss for one GAN training step correctly? (<code>bce</code> is binary cross-entropy on probabilities, <code>ones</code>/<code>zeros</code> are label tensors, <code>x</code> is a real batch.)`,
     [code(`fake = G(z).detach()\nd_loss = bce(D(x), ones) + bce(D(fake), zeros)`),
      code(`fake = G(z).detach()\nd_loss = bce(D(x), zeros) + bce(D(fake), ones)`),
@@ -809,7 +809,7 @@
      `Only if the new graph has the same number of edges per node.`],
     `\\(\\boldsymbol\\Omega_k\\) acts on the embedding dimension, not on the node dimension. This parameter sharing across nodes is analogous to sharing across positions in a CNN and across time in an RNN.`);
 
-  add(8, 'GNN theory', 2, 'code',
+  add(8, 'GNN theory', 1, 'code',
     `Node embeddings are stored as rows of <code>H</code> (shape <code>[N, D_in]</code>), <code>A</code> is the <code>[N, N]</code> adjacency matrix, <code>W</code> has shape <code>[D_in, D_out]</code> and <code>b</code> has shape <code>[D_out]</code>. Which line implements a graph convolutional layer with sum aggregation over each node and its neighbours?`,
     [`<code>H_new = torch.relu((A + torch.eye(N)) @ H @ W + b)</code>`,
      `<code>H_new = torch.relu(H @ (A + torch.eye(N)) @ W + b)</code>`,
@@ -1420,7 +1420,7 @@
     `To generate new samples, draw \\(\\mathbf z\\sim\\mathcal N(\\mathbf 0,\\mathbf I)\\) with <code>torch.randn(8, 16)</code> and pass it directly through the <b>decoder</b>. Passing random noise through the encoder is meaningless, and <code>torch.zeros</code> produces 8 identical copies of the mean decoding.`);
 
   // ---------- Week 8: Graph Neural Networks ----------
-  add(8, 'GNN theory', 2, 'code',
+  add(8, 'GNN theory', 1, 'code',
     `Node features are stored as rows of <code>H</code> (shape <code>[N, D_in]</code>) and <code>A</code> is the <code>[N, N]</code> binary adjacency matrix (no self-loops). Which snippet implements Kipf &amp; Welling's symmetrically normalised GCN update \\(\\mathrm{ReLU}(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}HW+b)\\)?`,
     [code(`A_hat = A + torch.eye(N)\nd_inv_sqrt = A_hat.sum(dim=1).pow(-0.5)\nD_inv_sqrt = torch.diag(d_inv_sqrt)\nH_new = torch.relu(D_inv_sqrt @ A_hat @ D_inv_sqrt @ H @ W + b)`),
      code(`A_hat = A + torch.eye(N)\nd_inv = A_hat.sum(dim=1).pow(-1.0)\nD_inv = torch.diag(d_inv)\nH_new = torch.relu(D_inv @ A_hat @ D_inv @ H @ W + b)`),
@@ -1443,6 +1443,65 @@
      code(`scores = (H[src] * H[dst]).sum(dim=0)\nloss = F.binary_cross_entropy_with_logits(scores, labels)`),
      code(`scores = torch.sigmoid((H[src] * H[dst]).sum(dim=-1))\nloss = F.binary_cross_entropy_with_logits(scores, labels)`)],
     `<code>H[src]</code> and <code>H[dst]</code> each have shape <code>[M, D]</code>; element-wise multiplication followed by <code>.sum(dim=-1)</code> computes the \\(M\\) dot products \\(\\mathbf h_u^\\top\\mathbf h_v\\) (shape <code>[M]</code>), which go straight into <code>binary_cross_entropy_with_logits</code> (no extra <code>sigmoid</code>!).`);
+
+  // =====================================================================
+  // LAB PYTORCH POLISH (appended to preserve all existing question IDs)
+  // =====================================================================
+  add(6, 'Masked attention', 1, 'code',
+    `You have scaled attention scores <code>scores</code> of shape <code>[B, T, T]</code> where entry <code>(i, j)</code> is the score from query position <code>i</code> to key position <code>j</code>. Which snippet builds and applies a <b>causal (left-to-right)</b> mask so each token <code>i</code> may attend only to positions \\(j\\le i\\)?`,
+    [code(`mask = torch.triu(torch.ones(T, T, dtype=torch.bool), diagonal=1)\nscores = scores.masked_fill(mask, float('-inf'))\nweights = F.softmax(scores, dim=-1)`),
+     code(`mask = torch.triu(torch.ones(T, T, dtype=torch.bool), diagonal=0)\nscores = scores.masked_fill(mask, float('-inf'))\nweights = F.softmax(scores, dim=-1)`),
+     code(`mask = torch.tril(torch.ones(T, T, dtype=torch.bool), diagonal=1)\nscores = scores.masked_fill(mask, float('-inf'))\nweights = F.softmax(scores, dim=-1)`),
+     code(`mask = torch.triu(torch.ones(T, T, dtype=torch.bool), diagonal=1)\nscores = scores.masked_fill(mask, 0.0)\nweights = F.softmax(scores, dim=-1)`)],
+    `<code>torch.triu(..., diagonal=1)</code> marks the strictly upper triangle (\\(j>i\\), future positions) as <code>True</code>, and <code>masked_fill(mask, float('-inf'))</code> drives their post-softmax weights to 0 while keeping \\(j\\le i\\) normalised. Using <code>diagonal=0</code> also masks the diagonal (row 0 becomes all \\(-\\infty\\) → <code>NaN</code>); <code>tril</code> masks past/present tokens; filling with <code>0.0</code> leaves \\(e^0=1\\) in the softmax.`);
+
+  add(6, 'Language modelling', 2, 'code',
+    `A language model outputs unnormalised next-token logits <code>logits</code> of shape <code>[B, T, V]</code> and integer target token IDs <code>targets</code> of shape <code>[B, T]</code>. Which snippet computes the mean negative log-likelihood loss using <code>torch.distributions.Categorical</code> (Week 6 lab)?`,
+    [code(`dist = torch.distributions.Categorical(logits=logits)\nloss = -dist.log_prob(targets).mean()`),
+     code(`dist = torch.distributions.Categorical(logits=logits)\nloss = dist.log_prob(targets).mean()`),
+     code(`dist = torch.distributions.Categorical(probs=logits)\nloss = -dist.log_prob(targets).mean()`),
+     code(`dist = torch.distributions.Categorical(logits=logits.transpose(1, 2))\nloss = -dist.log_prob(targets).mean()`)],
+    `<code>Categorical(logits=logits)</code> treats the <b>last</b> dimension (<code>V</code>) as the category logits and internally applies log-softmax; <code>dist.log_prob(targets)</code> returns shape <code>[B, T]</code>, and negating its mean gives the NLL loss to minimise. Omitting the minus sign minimises log-likelihood; passing raw logits to <code>probs=</code> is invalid; transposing to <code>[B, V, T]</code> is for <code>F.cross_entropy</code>, not <code>Categorical</code>.`);
+
+  add(7, 'VAE: ELBO', 1, 'code',
+    `In the Week 7 VAE lab, <code>qz = Normal(mu, sigma)</code> is the approximate posterior \\(q_\\phi(\\mathbf z|\\mathbf x)\\) and <code>pz = Normal(torch.zeros_like(mu), torch.ones_like(mu))</code> is the prior \\(p(\\mathbf z)\\), where <code>mu</code> and <code>sigma</code> have shape <code>[B, L]</code>. Which snippet computes a differentiable per-example Monte Carlo estimate of \\(D_{\\mathrm{KL}}(q_\\phi(\\mathbf z|\\mathbf x)\\,\\|\\,p(\\mathbf z))\\) with shape <code>[B]</code>?`,
+    [code(`z = qz.rsample()\nkl = qz.log_prob(z).sum(dim=-1) - pz.log_prob(z).sum(dim=-1)`),
+     code(`z = qz.rsample()\nkl = pz.log_prob(z).sum(dim=-1) - qz.log_prob(z).sum(dim=-1)`),
+     code(`z = qz.rsample()\nkl = qz.log_prob(z) - pz.log_prob(z)`),
+     code(`z = qz.sample()\nkl = qz.log_prob(z).sum(dim=-1) - pz.log_prob(z).sum(dim=-1)`)],
+    `By definition, \\(D_{\\mathrm{KL}}(q\\|p)=\\mathbb E_{\\mathbf z\\sim q}[\\log q(\\mathbf z|\\mathbf x)-\\log p(\\mathbf z)]\\), so the sign is <code>qz - pz</code> (not <code>pz - qz</code>). Because the latent dimensions are independent, we sum <code>.log_prob(z)</code> over <code>dim=-1</code> to get one scalar per batch element (<code>[B]</code>), and use <code>rsample()</code> so pathwise gradients flow through <code>z</code> into <code>mu</code> and <code>sigma</code>.`);
+
+  add(2, 'Autograd', 1, 'code',
+    `What is printed by the following PyTorch snippet?${code(`x = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)\ny = x * 2\nz = y.sum()\nz.backward()\nprint(y.grad)`)}`,
+    [`<code>None</code>`,
+     `<code>tensor([1., 1., 1.])</code>`,
+     `<code>tensor([2., 2., 2.])</code>`,
+     `A <code>RuntimeError</code> is raised when accessing <code>y.grad</code>`],
+    `PyTorch only populates <code>.grad</code> for <b>leaf</b> tensors (like <code>x</code>, where <code>x.grad</code> is <code>tensor([2., 2., 2.])</code>). Intermediate (non-leaf) tensors like <code>y</code> discard their gradients after <code>backward()</code> to save memory, so <code>y.grad</code> is <code>None</code> (with a warning) unless you call <code>y.retain_grad()</code> before <code>z.backward()</code>.`);
+
+  add(1, 'PyTorch networks', 2, 'code',
+    `What is printed by the following PyTorch code?${code(`class Block(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.W = nn.Parameter(torch.randn(4, 3))\n        self.b = torch.zeros(4, requires_grad=True)\n        self.scale = nn.Parameter(torch.ones(4))\n\nm = Block()\nprint(sum(p.numel() for p in m.parameters()))`)}`,
+    [`<code>16</code>`,
+     `<code>20</code>`,
+     `<code>12</code>`,
+     `<code>0</code>`],
+    `Only tensors wrapped in <code>nn.Parameter</code> (or inside registered submodules) are included in <code>m.parameters()</code>: <code>self.W</code> (\\(4\\times 3=12\\)) and <code>self.scale</code> (\\(4\\)), giving \\(12+4=16\\). Assigning a plain tensor like <code>self.b</code> does <b>not</b> register it even if <code>requires_grad=True</code>, so an optimiser passed <code>m.parameters()</code> will never update <code>self.b</code>.`);
+
+  add(1, 'PyTorch tensors', 2, 'code',
+    `Consider the following PyTorch snippet:${code(`x = torch.randn(2, 3, 4)\ny = x.transpose(1, 2)      # shape [2, 4, 3]\nz = y.view(2, 12)`)}What happens when this code runs, and why?`,
+    [`It raises a <code>RuntimeError</code> because <code>transpose</code> returns a non-contiguous view; use <code>y.contiguous().view(2, 12)</code> or <code>y.reshape(2, 12)</code> instead.`,
+     `It succeeds and returns a tensor <code>z</code> of shape <code>[2, 12]</code> sharing memory with <code>x</code>.`,
+     `It raises a <code>RuntimeError</code> because <code>2 × 12</code> does not match the number of elements in <code>y</code>.`,
+     `It succeeds, but silently keeps shape <code>[2, 4, 3]</code> because <code>view</code> ignores transposed dimensions.`],
+    `<code>x.transpose(1, 2)</code> swaps strides without copying memory, producing a <b>non-contiguous</b> tensor. <code>.view()</code> requires a contiguous memory layout for merged dimensions and raises a <code>RuntimeError</code>; calling <code>y.contiguous().view(2, 12)</code> or <code>y.reshape(2, 12)</code> (which copies when needed) fixes it. Both tensors have \\(2\\times 4\\times 3=24=2\\times 12\\) elements.`);
+
+  add(6, 'Transformer architecture', 2, 'code',
+    `In the Week 6 Transformer lab, a fixed (non-learnable) sinusoidal positional encoding table <code>pe</code> has shape <code>[1, max_len, d_model]</code> and inputs <code>x</code> have shape <code>[B, T, d_model]</code> (with \\(T\\le\\text{max\\_len}\\)). Which <code>PositionalEncoding</code> implementation moves <code>pe</code> with <code>.to(device)</code>, saves it in <code>state_dict()</code>, keeps it <b>unmodified</b> by the optimiser, and adds it to variable-length sequences?`,
+    [code(`class PositionalEncoding(nn.Module):\n    def __init__(self, pe):\n        super().__init__()\n        self.register_buffer('pe', pe)\n    def forward(self, x):\n        return x + self.pe[:, :x.size(1)]`),
+     code(`class PositionalEncoding(nn.Module):\n    def __init__(self, pe):\n        super().__init__()\n        self.pe = nn.Parameter(pe)\n    def forward(self, x):\n        return x + self.pe[:, :x.size(1)]`),
+     code(`class PositionalEncoding(nn.Module):\n    def __init__(self, pe):\n        super().__init__()\n        self.pe = pe\n    def forward(self, x):\n        return x + self.pe[:, :x.size(1)]`),
+     code(`class PositionalEncoding(nn.Module):\n    def __init__(self, pe):\n        super().__init__()\n        self.register_buffer('pe', pe)\n    def forward(self, x):\n        return x + self.pe[:x.size(1)]`)],
+    `<code>self.register_buffer('pe', pe)</code> stores a non-trainable tensor that moves with <code>.to(device)</code> and is saved in <code>state_dict()</code> without appearing in <code>model.parameters()</code>. Slicing <code>self.pe[:, :x.size(1)]</code> selects the first <code>T</code> positions (shape <code>[1, T, d_model]</code>) to broadcast across batch <code>B</code>. Using <code>nn.Parameter</code> makes <code>pe</code> trainable; plain <code>self.pe = pe</code> is not moved by <code>.to(device)</code>; <code>self.pe[:x.size(1)]</code> slices the batch axis instead of the sequence axis.`);
 
   g.QUESTIONS = Q;
 })(typeof window !== 'undefined' ? window : globalThis);

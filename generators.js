@@ -505,7 +505,7 @@
     };
   });
 
-  add('w4_cnn_flatten', 4, 'CNN design', 2, 'code', () => {
+  add('w4_cnn_flatten', 4, 'CNN design', 1, 'code', () => {
     const N = pick([28, 32, 64]), Ci = pick([1, 3]), C1 = pick([8, 16]), C2 = pick([16, 32]), k1 = pick([3, 5]), k2 = pick([3, 5]);
     const p1 = pick([0, (k1 - 1) / 2]), p2 = pick([0, (k2 - 1) / 2]);
     const n1 = N + 2 * p1 - k1 + 1, n1p = Math.floor(n1 / 2), n2 = n1p + 2 * p2 - k2 + 1, n2p = Math.floor(n2 / 2), ans = C2 * n2p * n2p;
@@ -1212,7 +1212,7 @@
   });
 
   // W7: VAE encoder chunk + reparameterisation shape (Lab 7.2)
-  add('w7_vae_shapes', 7, 'VAE: reparameterisation', 2, 'code', () => {
+  add('w7_vae_shapes', 7, 'VAE: reparameterisation', 1, 'code', () => {
     const B = pick([8, 16, 32]), D = pick([64, 128, 784]), L = pick([2, 8, 16, 20]);
     const askEnc = Math.random() < 0.5;
     if (askEnc) {
